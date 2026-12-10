@@ -26,6 +26,7 @@
   #bottom { position: fixed; left: 0; right: 0; bottom: 0; height: env(safe-area-inset-bottom, 0px); background: #fff; }
   #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
     font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; color: #444; text-align: center; }
+  #msg[hidden] { display: none; }
   @media (prefers-color-scheme: dark) {
     html, body { background: #121214; }
     #bottom { background: #1A1A1E; }
