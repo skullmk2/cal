@@ -607,7 +607,7 @@ const PropertiesService = { getScriptProperties: () => ({
 }) };
 const CacheService = { getScriptCache: () => ({
   get: k => V2MEMC[k] == null ? null : V2MEMC[k], put: (k, v) => { V2MEMC[k] = v; }, remove: k => { delete V2MEMC[k]; },
-  getAll: ks => { const o = {}; ks.forEach(k => { if (V2MEMC[k] != null) o[k] = V2MEMC[k]; }); return o; }, putAll: o => { Object.assign(V2MEMC, o); },
+  getAll: () => ({}), putAll: () => {}, // 전체 데이터 캐시는 안 씀 (브라우저 안에서는 바로 읽어서 빠름)
 }) };
 const LockService = { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) };
 const Session = { getScriptTimeZone: () => 'Asia/Seoul' };
@@ -2551,9 +2551,9 @@ function remove_(name, pred) {
   (V2DB.t[name] || []).forEach(r => { if (pred(Object.assign({}, r))) V2Q.ops.push(['del', name, r.id]); else keep.push(r); });
   V2DB.t[name] = keep;
 }
-function write_(fn) { return fn(); }
+function write_(fn) { const r = fn(); bump_(); return r; }
 function getVer_() { return String(V2DB.ver); }
-function bump_() {}
+function bump_() { V2DB.ver++; }
 function sheet_(name) {
   // 타임트리 가져오기에서 여러 줄을 한 번에 넣을 때만 씀
   const sh = {
@@ -2722,7 +2722,9 @@ var V2 = (function () {
     const jobs = [];
     Object.keys(x).forEach(k => {
       const v = x[k];
-      if (typeof v === 'string' && v.length > 3000 && v.indexOf('@@FILE:') !== 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(v.slice(0, 300))) {
+      const isImg = typeof v === 'string' && v && v.indexOf('@@FILE:') !== 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(v.slice(0, 300))
+        && (k === 'data' || k === 'photoData' || v.length > 3000);
+      if (isImg) {
         const mime = typeof x.mime === 'string' && /^image\//.test(x.mime) ? x.mime : 'image/jpeg';
         jobs.push(remote('file', { data: v, mime, name: k }).then(fid => { x[k] = '@@FILE:' + fid; }));
       } else if (v && typeof v === 'object') jobs.push(preUpload(v, (depth || 0) + 1));
