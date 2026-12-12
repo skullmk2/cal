@@ -2424,7 +2424,7 @@ function v2Handle_(q) {
   const me = auth_(q.auth);
   const fns = {
     api_tgInfo, api_tgSetToken, api_tgStart, api_tgCheck, api_tgOff, api_tgTest, api_tgSetSched, api_tgPreview,
-    api_searchMediaInfo, api_mediaInfoDetail, api_tmdbInfo, api_setTmdbKey, api_icsUrl,
+    api_searchMediaInfo, api_mediaInfoDetail, api_tmdbInfo, api_setTmdbKey, api_icsInfo,
   };
   switch (q.a) {
     case 'call': {
@@ -2597,7 +2597,7 @@ var V2 = (function () {
   const bucketOf = (t, id) => { const n = BK[t] || 1; let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return t + '__' + (h % n); };
   const BOOT_KEYS = /^(LOGIN_BG|AVATARS|AV_MODE|HOME_META)$/;
   const REMOTE = new Set(['api_tgInfo', 'api_tgSetToken', 'api_tgStart', 'api_tgCheck', 'api_tgOff', 'api_tgTest', 'api_tgSetSched', 'api_tgPreview',
-    'api_searchMediaInfo', 'api_mediaInfoDetail', 'api_tmdbInfo', 'api_setTmdbKey', 'api_icsUrl']);
+    'api_searchMediaInfo', 'api_mediaInfoDetail', 'api_tmdbInfo', 'api_setTmdbKey', 'api_icsInfo']);
   const DBB = {};
   const me = { busy: false };
   let unsub = null, firstDone = false, readyRes, authRes;
