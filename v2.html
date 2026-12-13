@@ -2166,12 +2166,14 @@ function tgSend_(chatId, text) {
   try { return !!tg_('sendMessage', { chat_id: chatId, text }).ok; } catch (e) { return false; }
 }
 
-// 상대에게 알림: 텔레그램 + 앱 푸시. go = 알림을 눌렀을 때 갈 곳 (go_ 참고)
+// 한 사람에게 알림: 앱 푸시가 켜져 있으면 푸시만, 꺼져 있거나 실패하면 텔레그램으로
+function alert_(uid, text, go, tgText) {
+  if (pushSend_(uid, text, go) > 0) return true;
+  return !!(tgToken_() && tgSend_(tgChat_(uid), tgText || text));
+}
+// 상대에게 알림. go = 알림을 눌렀을 때 갈 곳 (go_ 참고)
 function notify_(by, text, go) {
-  CONFIG.USERS.filter(u => u.id !== by.id).forEach(u => {
-    if (tgToken_()) tgSend_(tgChat_(u.id), text);
-    pushSend_(u.id, text, go);
-  });
+  CONFIG.USERS.filter(u => u.id !== by.id).forEach(u => alert_(u.id, text, go));
 }
 // 새 소식(activity)과 같은 모양: 'a~종류~대상id~날짜'. 그 밖에 'day~날짜', 'notes'
 function go_(type, id, date) { return ['a', type, id || '', date || ''].join('~'); }
@@ -2356,9 +2358,7 @@ function api_tgNote(auth, id, text, send) {
   if (send) {
     const body = String(text || '').slice(0, 3500);
     CONFIG.USERS.forEach(u => {
-      const a = tgSend_(tgChat_(u.id), '📢 ' + CONFIG.APP_NAME + ' 업데이트 소식\n\n' + body);
-      const b = pushSend_(u.id, '📢 업데이트 소식 · ' + body, 'notes') > 0;
-      if (a || b) sent++;
+      if (alert_(u.id, '📢 업데이트 소식 · ' + body, 'notes', '📢 ' + CONFIG.APP_NAME + ' 업데이트 소식\n\n' + body)) sent++;
     });
     if (!sent) throw new Error('보내지 못했어요. 텔레그램이나 앱 알림 연결을 확인해 주세요');
   }
@@ -2404,7 +2404,7 @@ function api_tgPreview(auth, which) {
   if (!chat && !push) throw new Error('먼저 텔레그램이나 앱 알림을 연결해 주세요');
   const now = kstNow_();
   const text = which === 'pm' ? tgEvening_(now.date, true) : tgMorning_(now.date, true);
-  const ok = (chat && tgSend_(chat, text)) | (push && pushSend_(me.id, text, 'day~' + (which === 'pm' ? addDaysStr_(now.date, 1) : now.date)) > 0);
+  const ok = alert_(me.id, text, 'day~' + (which === 'pm' ? addDaysStr_(now.date, 1) : now.date));
   if (!ok) throw new Error('보내지 못했어요. 연결을 다시 해 주세요');
   return true;
 }
@@ -2431,8 +2431,7 @@ function tgCron() {
       props.setProperty(key, now.date);
       const text = fn(now.date, false);
       if (!text) return;
-      if (chat) tgSend_(chat, text);
-      if (push) pushSend_(u.id, text, 'day~' + (k === 'pm' ? addDaysStr_(now.date, 1) : now.date));
+      alert_(u.id, text, 'day~' + (k === 'pm' ? addDaysStr_(now.date, 1) : now.date));
     });
   });
 }
@@ -3142,6 +3141,7 @@ async function reload(silent) {
   render();
   if (silent) window.scrollTo(0, y);
   if (S.pendGo) { S.noteChecked = true; const g = S.pendGo; setTimeout(() => goPush(g), 0); }
+  if (!S.pushAsked) { S.pushAsked = true; setTimeout(() => pushAsk(0), 1500); }
   if (!S.noteChecked && d.noteSeen !== undefined) {
     S.noteChecked = true;
     if (d.noteSeen < NOTES[0].id && !S.sheet && !S.viewer) openNotes(true);
@@ -4774,7 +4774,7 @@ const NOTES = [
   { id: '2026-12-13', date: '2026-12-13', title: '새 버전으로 바뀌었어요', secs: [
     ['⚡ 더 빨라졌어요', ['저장하면 화면에 바로 반영돼요 (사진 올리기·댓글·체크 모두)', '상대가 올린 것도 새로고침 없이 바로 보여요']],
     ['🔑 처음 한 번 로그인', ['처음 열 때 얼굴을 고르고 PIN을 한 번 넣어요. 그다음부턴 계속 로그인돼 있어요']],
-    ['📱 앱 알림', ['설정 → 앱 알림에서 "이 기기에서 알림 켜기"를 누르면 앱에서 바로 알림이 와요 (각자 한 번씩)', '알림을 누르면 홈 화면 앱이 열리고 그 일정·사진·댓글로 바로 가요', '아침 요약·전날 알림도 와요. 텔레그램 알림은 그대로 같이 와요', '아이폰은 홈 화면 아이콘으로 연 앱에서 켜야 해요. 안 켜지면 Safari에서 홈 화면에 다시 추가해 주세요']],
+    ['📱 앱 알림', ['앱을 열면 "알림을 켤까요?" 창이 떠요. "켜기"를 누르고 허용하면 끝이에요 (각자 한 번씩, 나중에 설정 → 앱 알림에서도 켤 수 있어요)', '알림을 누르면 홈 화면 앱이 열리고 그 일정·사진·댓글로 바로 가요', '아침 요약·전날 알림도 와요. 앱 알림을 켜면 텔레그램 대신 앱으로 오고, 꺼져 있으면 지금처럼 텔레그램으로 와요', '아이폰은 홈 화면 아이콘으로 연 앱에서 켜야 해요. 안 켜지면 Safari에서 홈 화면에 다시 추가해 주세요']],
     ['📦 데이터는 그대로', ['예전 일정·사진·댓글은 전부 옮겨졌어요', '매달 1일 구글 시트에 자동 백업되고, 설정 → "새 버전" 칸에서 바로 백업할 수도 있어요']],
   ] },
   { id: '2026-12-12', date: '2026-12-12', title: '댓글 사진도 사진 탭에', secs: [
@@ -4923,7 +4923,7 @@ function openTg(info) {
     : `
       <div class="imp-box">🤖 알림 봇 <b>@${esc(i.bot)}</b> 준비됐어요 <button class="ghost" style="font-size:12px;float:right" data-act="tgTokenOff">봇 바꾸기</button></div>
       <div class="imp-box"><b>내 알림 (${esc(me().name)})</b><br>
-        ${i.me ? `✅ 연결됐어요. 상대가 일정·사진·댓글 등을 올리면 텔레그램으로 와요.
+        ${i.me ? `✅ 연결됐어요. 상대가 일정·사진·댓글 등을 올리면 텔레그램으로 와요. <span style="color:var(--sub)">(📱 앱 알림이 켜진 동안은 앱으로 와요)</span>
           <div class="lbg-act" style="margin-top:10px"><button class="btn" data-act="tgTest">테스트 알림</button><button class="ghost" style="color:var(--sun)" data-act="tgOff">연결 끊기</button></div>${tgSchedHtml(i)}`
         : S.sheet.link ? `<a class="btn" href="${esc(S.sheet.link)}" target="_blank" rel="noopener" data-act="noop" style="display:block;text-align:center;text-decoration:none;margin:10px 0 8px">📨 텔레그램에서 연결하기</a>
           <span style="color:var(--sub);font-size:13px">텔레그램이 열리면 아래 <b>시작</b>을 누르고 돌아오세요. 자동으로 연결돼요.</span>
@@ -4938,6 +4938,25 @@ function openTg(info) {
   else if (i.hasToken && !i.me && !S.sheet.link) {
     run('api_tgStart', S.auth).then(r => { if (S.sheet && S.sheet.type === 'tg') { S.sheet.link = r.link; openTg(S.sheet.info); } }).catch(fail);
   } else if (i.hasToken && !i.me && S.sheet.link) tgPoll();
+}
+function pushAsk(n) {
+  if (!S.auth || !window.V2PUSH || pushLocal()) return;
+  try { if (localStorage.getItem('push_noask')) return; } catch (e) { return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification || Notification.permission === 'denied') return;
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) return;
+  if (S.sheet || S.viewer) { if (n < 40) setTimeout(() => pushAsk(n + 1), 3000); return; }
+  run('api_pushInfo', S.auth).then(i => {
+    if (!i || !i.ready || pushLocal()) return;
+    if (S.sheet || S.viewer) { if (n < 40) setTimeout(() => pushAsk(n + 1), 3000); return; }
+    S.sheet = { type: 'pushAsk', info: i };
+    setSheet(`
+      <div class="sh-h"><span></span><span class="ttl">앱 알림</span><span></span></div>
+      <div class="sh-b"><div style="text-align:center;font-size:40px;margin:6px 0 4px">📱</div>
+        <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:8px">알림을 켤까요?</div>
+        <div class="hint" style="text-align:center;padding:0 8px 16px">상대가 일정·사진·댓글을 올리면 바로 알려줘요.<br>알림을 누르면 그 화면으로 바로 가요.</div>
+        <button class="btn" data-act="pushOn" style="display:block;width:100%;margin-bottom:8px">🔔 켜기</button>
+        <button class="mcopy" style="margin:0" data-act="pushNoAsk">안 켤래요</button></div>`);
+  }).catch(() => {});
 }
 function pushLocal() { try { return localStorage.getItem('push_tok') || ''; } catch (e) { return ''; } }
 function openPush(info) {
@@ -4956,7 +4975,7 @@ function openPush(info) {
       : `<div class="imp-box">${esc((S.users[0] || {}).name || '')}님이 먼저 앱 알림을 준비해야 해요.</div>`)
     : `
       <div class="imp-box"><b>이 기기 알림 (${esc(me().name)})</b><br>
-        ${onHere ? `✅ 이 기기에서 알림을 받아요. 알림을 누르면 앱이 열리고 그 화면으로 바로 가요.
+        ${onHere ? `✅ 이 기기에서 알림을 받아요. 알림을 누르면 앱이 열리고 그 화면으로 바로 가요. 켜져 있는 동안 텔레그램으로는 안 와요.
           <div class="lbg-act" style="margin-top:10px"><button class="btn" data-act="pushTest">테스트 알림</button><button class="ghost" style="color:var(--sun)" data-act="pushOff">이 기기 알림 끄기</button></div>${tgSchedHtml(i)}
           <div class="hint" style="padding:6px 0 0">정기 알림 시간은 텔레그램 알림과 같이 바뀌어요</div>`
         : `상대가 일정·사진·댓글 등을 올리면 이 기기로 알림이 와요.
@@ -5973,6 +5992,7 @@ const ACT = {
       if (!tok) throw new Error('알림 등록에 실패했어요');
       const r = await run('api_pushOn', S.auth, tok);
       try { localStorage.setItem('push_tok', tok); } catch (e) {}
+      if (S.sheet && S.sheet.type === 'pushAsk') { closeSheet(); toast('알림을 켰어요! 💕', 2500); return; }
       toast('알림을 켰어요! "테스트 알림"으로 확인해 보세요', 2500);
       if (S.sheet && S.sheet.type === 'push') openPush(r);
     } catch (e) { fail(e); }
@@ -5987,6 +6007,11 @@ const ACT = {
       toast('껐어요');
       if (S.sheet && S.sheet.type === 'push') openPush(r);
     } catch (e) { fail(e); }
+  },
+  pushNoAsk: () => {
+    try { localStorage.setItem('push_noask', '1'); } catch (e) {}
+    closeSheet();
+    toast('설정 → 📱 앱 알림에서 언제든 켤 수 있어요', 3000);
   },
   pushTest: async () => { try { await run('api_pushTest', S.auth); toast('보냈어요. 잠시 뒤 알림이 와요'); } catch (e) { fail(e); } },
   tgNoteSkip: () => tgNoteGo(false),
