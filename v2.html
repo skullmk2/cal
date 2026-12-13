@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta id="awt" name="apple-mobile-web-app-title" content="우리 캘린더">
 <link id="ati" rel="apple-touch-icon" href="">
+<link rel="manifest" href="manifest.json">
 <title>우리 캘린더</title>
 <style>:root{--lg-t:env(safe-area-inset-top,0px);--lg-b:env(safe-area-inset-bottom,0px)}</style>
 
@@ -592,6 +593,7 @@ img[data-act="photo"][src^="blob:"],.selw img[src^="blob:"]{opacity:.45}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>var BOOT = null; var FB_CONFIG = {"apiKey": "AIzaSyBkWk6Rca1Wm-YPgzqfkfMZo3v9tgxshB0", "authDomain": "our-calendar-7a06e.firebaseapp.com", "projectId": "our-calendar-7a06e", "storageBucket": "our-calendar-7a06e.firebasestorage.app", "messagingSenderId": "546344100131", "appId": "1:546344100131:web:ee0d9be79d129256866c96"};</script>
 <script>
 var V2DB = { t: {}, props: {}, ver: 1, fbEmail: null };
@@ -1091,7 +1093,7 @@ function api_saveEvent(auth, ev) {
     }
     return obj;
   });
-  if (isNew) notify_(me, `📅 ${me.name}님이 일정을 추가했어요\n${title} (${fmtKo_(ev.start)})`);
+  if (isNew) notify_(me, `📅 ${me.name}님이 일정을 추가했어요\n${title} (${fmtKo_(ev.start)})`, go_('event_new', saved.id, saved.start));
   log_(me, isNew ? 'event_new' : 'event_edit', saved.id, saved.start, title);
   return saved;
 }
@@ -1172,7 +1174,7 @@ function api_addComment(auth, c) {
   const obj = { id: uid_(), eventId: key, user: me.id, text, createdAt: new Date().toISOString(), hearts: '', fileId, editedAt: '', parentId, replyTo, deletedAt: '' };
   write_(() => insert_('comments', obj));
   const shown = text || '📷 사진';
-  notify_(me, `${parentId ? '↪️' : '💬'} ${me.name}님의 ${parentId ? '답글' : '댓글'} · ${title}\n${shown}`);
+  notify_(me, `${parentId ? '↪️' : '💬'} ${me.name}님의 ${parentId ? '답글' : '댓글'} · ${title}\n${shown}`, go_(type, type === 'comment' ? key : tid, date));
   log_(me, type, type === 'photo_cm' ? tid : type === 'comment' ? key : tid, date, type === 'photo_cm' ? shown : title + ' · ' + shown);
   return obj;
 }
@@ -1257,7 +1259,7 @@ function api_uploadPhoto(auth, p) {
   };
   write_(() => insert_('photos', obj));
   if (p.notifyCount) {
-    notify_(me, `📷 ${me.name}님이 사진 ${p.notifyCount}장을 올렸어요 (${fmtKo_(p.date)})`);
+    notify_(me, `📷 ${me.name}님이 사진 ${p.notifyCount}장을 올렸어요 (${fmtKo_(p.date)})`, go_('photos', obj.id, p.date));
     log_(me, 'photos', obj.id, p.date, String(p.notifyCount));
   }
   return obj;
@@ -1353,7 +1355,7 @@ function api_toggleHeart(auth, id) {
     return merged;
   });
   if (added) {
-    notify_(me, `💗 ${me.name}님이 사진에 하트를 눌렀어요 (${fmtKo_(ph.date)})`);
+    notify_(me, `💗 ${me.name}님이 사진에 하트를 눌렀어요 (${fmtKo_(ph.date)})`, go_('heart', ph.id, ph.date));
     log_(me, 'heart', ph.id, ph.date, '');
   }
   return saved;
@@ -1507,7 +1509,7 @@ function api_saveWish(auth, w) {
   });
   if (isNew) {
     const c = read_('wcats').find(x => x.id === (saved.cat || 'place'));
-    notify_(me, `${c ? c.emoji + ' ' : ''}${me.name}님이 같이 하자에 추가했어요\n${title}`);
+    notify_(me, `${c ? c.emoji + ' ' : ''}${me.name}님이 같이 하자에 추가했어요\n${title}`, go_('wish', saved.id, ''));
     log_(me, 'wish', saved.id, '', title);
   }
   return saved;
@@ -2164,9 +2166,117 @@ function tgSend_(chatId, text) {
   try { return !!tg_('sendMessage', { chat_id: chatId, text }).ok; } catch (e) { return false; }
 }
 
-function notify_(by, text) {
-  if (!tgToken_()) return;
-  CONFIG.USERS.filter(u => u.id !== by.id).forEach(u => tgSend_(tgChat_(u.id), text));
+// 상대에게 알림: 텔레그램 + 앱 푸시. go = 알림을 눌렀을 때 갈 곳 (go_ 참고)
+function notify_(by, text, go) {
+  CONFIG.USERS.filter(u => u.id !== by.id).forEach(u => {
+    if (tgToken_()) tgSend_(tgChat_(u.id), text);
+    pushSend_(u.id, text, go);
+  });
+}
+// 새 소식(activity)과 같은 모양: 'a~종류~대상id~날짜'. 그 밖에 'day~날짜', 'notes'
+function go_(type, id, date) { return ['a', type, id || '', date || ''].join('~'); }
+
+/* ---------- 앱 푸시 알림 (Firebase Cloud Messaging) ---------- */
+// 설정 → 앱 알림에서 저장: 서비스 계정 키(FCM_KEY), 웹 푸시 공개 키(PUSH_VAPID). 기기별 토큰은 PUSH_<사용자id>
+function pushKey_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('FCM_KEY') || 'null'); } catch (e) { return null; }
+}
+function pushVapid_() { return PropertiesService.getScriptProperties().getProperty('PUSH_VAPID') || ''; }
+function pushReady_() { return !!(pushKey_() && pushVapid_()); }
+function pushToks_(uid) {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_' + uid) || '[]'); } catch (e) { return []; }
+}
+function pushSetToks_(uid, a) {
+  const sp = PropertiesService.getScriptProperties();
+  if (a.length) sp.setProperty('PUSH_' + uid, JSON.stringify(a.slice(-5))); else sp.deleteProperty('PUSH_' + uid);
+}
+// 서비스 계정으로 발송용 출입증(access token) 받기. 50분 동안 재사용
+function fcmAccess_(key) {
+  const cache = CacheService.getScriptCache();
+  if (!key) { const c = cache.get('FCM_AT'); if (c) return c; }
+  const sa = key || pushKey_();
+  if (!sa) throw new Error('푸시 키가 없어요');
+  const b64 = s => Utilities.base64EncodeWebSafe(s).replace(/=+$/, '');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const sig = b64(Utilities.computeRsaSha256Signature(head + '.' + claim, sa.private_key));
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + claim + '.' + sig },
+  });
+  let d = {};
+  try { d = JSON.parse(r.getContentText()); } catch (e) {}
+  if (!d.access_token) throw new Error('푸시 키가 맞지 않아요 (' + (d.error_description || d.error || r.getResponseCode()) + ')');
+  if (!key) cache.put('FCM_AT', d.access_token, 3000);
+  return d.access_token;
+}
+// 한 사람의 모든 기기로 보내기. 첫 줄은 제목, 나머지는 내용. 보낸 기기 수를 돌려줌
+function pushSend_(uid, text, go) {
+  try {
+    if (!pushReady_()) return 0;
+    const toks = pushToks_(uid);
+    if (!toks.length) return 0;
+    const sa = pushKey_(), at = fcmAccess_();
+    const lines = String(text || '').split('\n');
+    const data = { title: lines[0].slice(0, 120), body: lines.slice(1).join('\n').replace(/^\s+/, '').slice(0, 900), go: String(go || '').slice(0, 200) };
+    const url = 'https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send';
+    const rs = UrlFetchApp.fetchAll(toks.map(t => ({
+      url, method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + at },
+      payload: JSON.stringify({ message: { token: t, data, webpush: { headers: { Urgency: 'high', TTL: '86400' } } } }),
+    })));
+    let n = 0;
+    const dead = [];
+    rs.forEach((r, i) => {
+      const c = r.getResponseCode();
+      if (c === 200) n++;
+      else if (c === 404 || (c === 400 && /token/i.test(r.getContentText()))) dead.push(toks[i]);
+    });
+    if (dead.length) pushSetToks_(uid, pushToks_(uid).filter(t => dead.indexOf(t) < 0));
+    return n;
+  } catch (e) { console.warn('push', e); return 0; }
+}
+function api_pushInfo(auth) {
+  const me = auth_(auth);
+  const users = {};
+  CONFIG.USERS.forEach(u => { users[u.id] = pushToks_(u.id).length > 0; });
+  const mine = pushToks_(me.id);
+  return {
+    ready: pushReady_(), hasKey: !!pushKey_(), vapid: pushVapid_(), users,
+    tails: mine.map(t => t.slice(-12)), sched: tgSched_(me.id), cron: mine.length ? ensureTgCron_() : true,
+  };
+}
+function api_pushSetKey(auth, vapid, json) {
+  auth_(auth);
+  vapid = String(vapid || '').trim();
+  if (!/^[A-Za-z0-9_-]{60,120}$/.test(vapid)) throw new Error('웹 푸시 키(키 쌍)가 올바르지 않아요');
+  let sa = null;
+  try { sa = JSON.parse(String(json || '')); } catch (e) {}
+  if (!sa || !sa.client_email || !sa.private_key || !sa.project_id) throw new Error('서비스 계정 키(JSON 파일 내용)가 올바르지 않아요');
+  fcmAccess_(sa);
+  const sp = PropertiesService.getScriptProperties();
+  sp.setProperty('FCM_KEY', JSON.stringify({ client_email: sa.client_email, private_key: sa.private_key, project_id: sa.project_id }));
+  sp.setProperty('PUSH_VAPID', vapid);
+  CacheService.getScriptCache().remove('FCM_AT');
+  return api_pushInfo(auth);
+}
+function api_pushOn(auth, token) {
+  const me = auth_(auth);
+  token = String(token || '');
+  if (!/^[\w:-]{20,4096}$/.test(token)) throw new Error('알림 등록 정보가 올바르지 않아요');
+  pushSetToks_(me.id, pushToks_(me.id).filter(t => t !== token).concat([token]));
+  return api_pushInfo(auth);
+}
+function api_pushOff(auth, token) {
+  const me = auth_(auth);
+  pushSetToks_(me.id, token ? pushToks_(me.id).filter(t => t !== token) : []);
+  return api_pushInfo(auth);
+}
+function api_pushTest(auth) {
+  const me = auth_(auth);
+  if (!pushSend_(me.id, '🔔 테스트 알림이에요\n누르면 ' + CONFIG.APP_NAME + '이 열려요', 'home')) throw new Error('보내지 못했어요. 알림을 다시 켜 주세요');
+  return true;
 }
 
 function api_tgInfo(auth) {
@@ -2230,6 +2340,32 @@ function api_tgOff(auth) {
   return api_tgInfo(auth);
 }
 
+// 업데이트 소식 텔레그램으로 보내기 — 첫 번째 사용자(태형)가 "보내기"를 눌렀을 때만. 소식마다 한 번만 물어봄
+function api_tgNoteDone(auth) {
+  auth_(auth);
+  return PropertiesService.getScriptProperties().getProperty('TG_NOTE_DONE') || '';
+}
+function api_tgNote(auth, id, text, send) {
+  const me = auth_(auth);
+  if (me.id !== CONFIG.USERS[0].id) throw new Error(CONFIG.USERS[0].name + '만 보낼 수 있어요');
+  id = String(id || '').slice(0, 30);
+  if (!id) throw new Error('소식이 없어요');
+  const sp = PropertiesService.getScriptProperties();
+  if ((sp.getProperty('TG_NOTE_DONE') || '') >= id) return { already: true, sent: 0 };
+  let sent = 0;
+  if (send) {
+    const body = String(text || '').slice(0, 3500);
+    CONFIG.USERS.forEach(u => {
+      const a = tgSend_(tgChat_(u.id), '📢 ' + CONFIG.APP_NAME + ' 업데이트 소식\n\n' + body);
+      const b = pushSend_(u.id, '📢 업데이트 소식 · ' + body, 'notes') > 0;
+      if (a || b) sent++;
+    });
+    if (!sent) throw new Error('보내지 못했어요. 텔레그램이나 앱 알림 연결을 확인해 주세요');
+  }
+  sp.setProperty('TG_NOTE_DONE', id);
+  return { sent };
+}
+
 function api_tgTest(auth) {
   const me = auth_(auth);
   if (!tgSend_(tgChat_(me.id), '🔔 테스트 알림이에요. 앞으로 ' + CONFIG.APP_NAME + ' 소식이 여기로 와요!')) throw new Error('보내지 못했어요. 연결을 다시 해 주세요');
@@ -2263,11 +2399,13 @@ function api_tgSetSched(auth, s) {
 // 미리 받아보기 (일정이 없어도 보냄)
 function api_tgPreview(auth, which) {
   const me = auth_(auth);
-  const chat = tgChat_(me.id);
-  if (!chat) throw new Error('먼저 텔레그램을 연결해 주세요');
+  const chat = tgToken_() ? tgChat_(me.id) : '';
+  const push = pushReady_() && pushToks_(me.id).length > 0;
+  if (!chat && !push) throw new Error('먼저 텔레그램이나 앱 알림을 연결해 주세요');
   const now = kstNow_();
   const text = which === 'pm' ? tgEvening_(now.date, true) : tgMorning_(now.date, true);
-  if (!tgSend_(chat, text)) throw new Error('보내지 못했어요. 연결을 다시 해 주세요');
+  const ok = (chat && tgSend_(chat, text)) | (push && pushSend_(me.id, text, 'day~' + (which === 'pm' ? addDaysStr_(now.date, 1) : now.date)) > 0);
+  if (!ok) throw new Error('보내지 못했어요. 연결을 다시 해 주세요');
   return true;
 }
 function kstNow_() {
@@ -2277,12 +2415,14 @@ function kstNow_() {
 // 예약 실행: 각자 정한 시간이 되면 한 번씩 보냄
 function tgCron() {
   _useFs = !!fsConf_();
-  if (!tgToken_()) return;
+  const hasTg = !!tgToken_(), hasPush = pushReady_();
+  if (!hasTg && !hasPush) return;
   const props = PropertiesService.getScriptProperties();
   const now = kstNow_();
   CONFIG.USERS.forEach(u => {
-    const chat = tgChat_(u.id);
-    if (!chat) return;
+    const chat = hasTg ? tgChat_(u.id) : '';
+    const push = hasPush && pushToks_(u.id).length > 0;
+    if (!chat && !push) return;
     const s = tgSched_(u.id);
     [['am', tgMorning_], ['pm', tgEvening_]].forEach(([k, fn]) => {
       if (!s[k + 'On'] || s[k] !== now.hour) return;
@@ -2290,7 +2430,9 @@ function tgCron() {
       if (props.getProperty(key) === now.date) return;
       props.setProperty(key, now.date);
       const text = fn(now.date, false);
-      if (text) tgSend_(chat, text);
+      if (!text) return;
+      if (chat) tgSend_(chat, text);
+      if (push) pushSend_(u.id, text, 'day~' + (k === 'pm' ? addDaysStr_(now.date, 1) : now.date));
     });
   });
 }
@@ -2432,6 +2574,7 @@ function v2Handle_(q) {
   const fns = {
     api_tgInfo, api_tgSetToken, api_tgStart, api_tgCheck, api_tgOff, api_tgTest, api_tgSetSched, api_tgPreview,
     api_searchMediaInfo, api_mediaInfoDetail, api_tmdbInfo, api_setTmdbKey, api_icsInfo,
+    api_tgNoteDone, api_tgNote, api_pushInfo, api_pushSetKey, api_pushOn, api_pushOff, api_pushTest,
   };
   switch (q.a) {
     case 'call': {
@@ -2452,7 +2595,7 @@ function v2Handle_(q) {
       [].concat(q.ids || []).forEach(id => { try { DriveApp.getFileById(id).setTrashed(q.v !== false); } catch (x) {} });
       return true;
     case 'notify':
-      if (fsConf_()) notify_(me, String(q.text || '').slice(0, 1500));
+      if (fsConf_()) notify_(me, String(q.text || '').slice(0, 1500), String(q.go || '').slice(0, 200));
       return true;
     case 'holidays':
       return holidays_(Number(q.year));
@@ -2608,7 +2751,7 @@ function folder_() { return V2Folder; }
 function shareFile_() {}
 function folderShared_() { return true; }
 function ensureTgCron_() { return true; }
-function notify_(by, text) { V2Q.remote.push({ a: 'notify', text }); }
+function notify_(by, text, go) { V2Q.remote.push({ a: 'notify', text, go: go || '' }); }
 function holidays_(year) {
   const v = V2DB.props['HOL_' + year];
   if (v) { try { return JSON.parse(v); } catch (e) {} }
@@ -2622,7 +2765,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -2638,7 +2781,8 @@ var V2 = (function () {
   const bucketOf = (t, id) => { const n = BK[t] || 1; let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return t + '__' + (h % n); };
   const BOOT_KEYS = /^(LOGIN_BG|AVATARS|AV_MODE|HOME_META)$/;
   const REMOTE = new Set(['api_tgInfo', 'api_tgSetToken', 'api_tgStart', 'api_tgCheck', 'api_tgOff', 'api_tgTest', 'api_tgSetSched', 'api_tgPreview',
-    'api_searchMediaInfo', 'api_mediaInfoDetail', 'api_tmdbInfo', 'api_setTmdbKey', 'api_icsInfo']);
+    'api_searchMediaInfo', 'api_mediaInfoDetail', 'api_tmdbInfo', 'api_setTmdbKey', 'api_icsInfo', 'api_tgNoteDone', 'api_tgNote',
+    'api_pushInfo', 'api_pushSetKey', 'api_pushOn', 'api_pushOff', 'api_pushTest']);
   const DBB = {};
   const me = { busy: false };
   let unsub = null, firstDone = false, readyRes, authRes;
@@ -2682,6 +2826,7 @@ var V2 = (function () {
     const ok = v => /^[A-Za-z0-9_-]{20,200}$/.test(v || '');
     if (ok(id)) { try { localStorage.setItem('cal_app_id', id); } catch (e) {} }
     else { try { id = localStorage.getItem('cal_app_id') || ''; } catch (e) { id = ''; } }
+    if (!ok(id) && ok(V2DB.props.APP_ID)) { id = V2DB.props.APP_ID; try { localStorage.setItem('cal_app_id', id); } catch (e) {} }
     return ok(id) ? 'https://script.google.com/macros/s/' + id + '/exec' : '';
   }
   async function remote(a, payload, au) {
@@ -2834,6 +2979,10 @@ var V2 = (function () {
   }
 
   async function dailyClean() {
+    try {
+      let id = ''; try { id = localStorage.getItem('cal_app_id') || ''; } catch (e) {}
+      if (/^[A-Za-z0-9_-]{20,200}$/.test(id) && V2DB.props.APP_ID !== id) { V2Q.props.push(['APP_ID', id]); V2DB.props.APP_ID = id; await flush(); }
+    } catch (e) { console.warn('appid', e); }
     try {
       const t = todayStr();
       if (V2DB.props.LAST_CLEAN === t) return;
@@ -2992,6 +3141,7 @@ async function reload(silent) {
   const y = window.scrollY;
   render();
   if (silent) window.scrollTo(0, y);
+  if (S.pendGo) { S.noteChecked = true; const g = S.pendGo; setTimeout(() => goPush(g), 0); }
   if (!S.noteChecked && d.noteSeen !== undefined) {
     S.noteChecked = true;
     if (d.noteSeen < NOTES[0].id && !S.sheet && !S.viewer) openNotes(true);
@@ -4273,6 +4423,7 @@ function settingsView() {
       <button class="menu-i" data-act="wcats">✨ 같이 하자 분류</button>
       <button class="menu-i" data-act="loginBg">🖼️ 로그인 화면 배경</button>
       <button class="menu-i" data-act="homeSet">📱 홈 화면 아이콘·이름</button>
+      <button class="menu-i" data-act="push">📱 앱 알림</button>
       <button class="menu-i" data-act="tg">🔔 텔레그램 알림</button>
       <button class="menu-i" data-act="faces">😊 얼굴 스티커</button>
       <button class="menu-i" data-act="tmdb">🎬 영화·드라마 정보 연결</button>
@@ -4300,6 +4451,7 @@ function openMenu() {
       <button class="menu-i" data-act="wcats">✨ 같이 하자 분류</button>
       <button class="menu-i" data-act="loginBg">🖼️ 로그인 화면 배경</button>
       <button class="menu-i" data-act="homeSet">📱 홈 화면 아이콘·이름</button>
+      <button class="menu-i" data-act="push">📱 앱 알림</button>
       <button class="menu-i" data-act="tg">🔔 텔레그램 알림</button>
       <button class="menu-i" data-act="faces">😊 얼굴 스티커</button>
       <button class="menu-i" data-act="tmdb">🎬 영화·드라마 정보 연결</button>
@@ -4376,7 +4528,20 @@ function openFeed() {
   }
 }
 function feedGo(id) {
-  const a = S.data.activity.find(x => x.id === id); if (!a) return;
+  const a = S.data.activity.find(x => x.id === id); if (a) feedGoA(a);
+}
+function goPush(go) {
+  go = String(go || '');
+  if (!go || go === 'home') return;
+  if (!S.data) { S.pendGo = go; return; }
+  S.pendGo = '';
+  closeViewer();
+  if (go === 'notes') return openNotes(false);
+  const p = go.split('~');
+  if (p[0] === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '')) { closeSheet(); return goDate(p[1]); }
+  if (p[0] === 'a' && p[1]) { closeSheet(); return feedGoA({ type: p[1], targetId: p[2] || '', date: p[3] || '' }); }
+}
+function feedGoA(a) {
   const evGo = evId => {
     const ev = S.data.events.find(e => e.id === evId);
     if (!ev) return toast('지워진 일정이에요');
@@ -4606,6 +4771,12 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
+  { id: '2026-12-13', date: '2026-12-13', title: '새 버전으로 바뀌었어요', secs: [
+    ['⚡ 더 빨라졌어요', ['저장하면 화면에 바로 반영돼요 (사진 올리기·댓글·체크 모두)', '상대가 올린 것도 새로고침 없이 바로 보여요']],
+    ['🔑 처음 한 번 로그인', ['처음 열 때 얼굴을 고르고 PIN을 한 번 넣어요. 그다음부턴 계속 로그인돼 있어요']],
+    ['📱 앱 알림', ['설정 → 앱 알림에서 "이 기기에서 알림 켜기"를 누르면 앱에서 바로 알림이 와요 (각자 한 번씩)', '알림을 누르면 홈 화면 앱이 열리고 그 일정·사진·댓글로 바로 가요', '아침 요약·전날 알림도 와요. 텔레그램 알림은 그대로 같이 와요', '아이폰은 홈 화면 아이콘으로 연 앱에서 켜야 해요. 안 켜지면 Safari에서 홈 화면에 다시 추가해 주세요']],
+    ['📦 데이터는 그대로', ['예전 일정·사진·댓글은 전부 옮겨졌어요', '매달 1일 구글 시트에 자동 백업되고, 설정 → "새 버전" 칸에서 바로 백업할 수도 있어요']],
+  ] },
   { id: '2026-12-12', date: '2026-12-12', title: '댓글 사진도 사진 탭에', secs: [
     ['📷 사진 탭', ['사진 탭 위 "크게 / 작게 / 목록"으로 보기 방식을 바꿀 수 있어요. PC처럼 화면이 넓으면 칸 수가 자동으로 늘어나요', '댓글에 붙인 사진도 사진 탭에 같이 보여요 (💬 표시, 댓글 단 날 기준)', '"💬 댓글 사진"을 누르면 댓글 사진만 모아 볼 수 있어요', '크게 볼 때 "💬 댓글 보러 가기"로 그 댓글이 달린 곳으로 가요']],
   ] },
@@ -4640,12 +4811,40 @@ function openNotes(only) {
   S.sheet = { type: 'notes' };
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">${only ? '새로 바뀐 점' : '업데이트 소식'}</span><span></span></div>
-    <div class="sh-b">${(only ? NOTES.slice(0, 1) : NOTES).map(noteHtml).join('')}
+    <div class="sh-b"><div id="tgnote"></div>${(only ? NOTES.slice(0, 1) : NOTES).map(noteHtml).join('')}
       ${only && NOTES.length > 1 ? '<button class="mcopy" style="margin-top:0" data-act="notes">지난 업데이트도 보기</button>' : ''}</div>`);
   if (S.noteSeen !== NOTES[0].id) {
     S.noteSeen = NOTES[0].id;
     run('api_markNoteSeen', S.auth, NOTES[0].id).catch(() => {});
   }
+  if (S.auth && S.auth.user === 'u1') {
+    const id = NOTES[0].id;
+    run('api_tgNoteDone', S.auth).then(done => {
+      if (String(done || '') < id && S.sheet && S.sheet.type === 'notes') tgNoteBox('ask');
+    }).catch(() => {});
+  }
+}
+function tgNoteBox(st, msg) {
+  const el = document.getElementById('tgnote');
+  if (!el) return;
+  const wrap = 'style="margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--selbg);font-size:14px;line-height:1.5"';
+  const btn = 'style="flex:1;padding:10px;border-radius:10px;font-weight:600;font-size:14px;';
+  if (st === 'ask') el.innerHTML = `<div ${wrap}>📨 이 소식을 텔레그램으로 둘 다에게 보낼까요?
+    <div style="display:flex;gap:8px;margin-top:10px"><button ${btn}background:var(--accent);color:#fff" data-act="tgNoteSend">보내기</button><button ${btn}background:var(--card)" data-act="tgNoteSkip">안 보낼래요</button></div></div>`;
+  else if (st === 'busy') el.innerHTML = `<div ${wrap}>보내는 중…</div>`;
+  else if (st === 'err') el.innerHTML = `<div ${wrap}>${esc(msg)}<div style="display:flex;gap:8px;margin-top:10px"><button ${btn}background:var(--accent);color:#fff" data-act="tgNoteSend">다시 보내기</button><button ${btn}background:var(--card)" data-act="tgNoteSkip">안 보낼래요</button></div></div>`;
+  else el.innerHTML = msg ? `<div ${wrap}>${esc(msg)}</div>` : '';
+}
+function noteText(n) {
+  return n.title + '\n' + n.secs.map(([h, li]) => '\n' + h + '\n' + li.map(x => '• ' + x).join('\n')).join('\n');
+}
+function tgNoteGo(send) {
+  const n = NOTES[0];
+  tgNoteBox('busy');
+  run('api_tgNote', S.auth, n.id, send ? noteText(n) : '', !!send).then(r => {
+    if (!send) return tgNoteBox('done', '');
+    tgNoteBox('done', r && r.already ? '이미 처리한 소식이에요' : '✅ 텔레그램으로 보냈어요');
+  }).catch(e => tgNoteBox('err', String((e && e.message) || e).replace(/^AUTH:/, '')));
 }
 const HEART_SVG = '<svg viewBox="0 0 32 29"><path fill="#fff" d="M16 29C7 21 0 15.5 0 8.6 0 3.8 3.7 0 8.4 0c3 0 5.8 1.6 7.6 4.1C17.8 1.6 20.6 0 23.6 0 28.3 0 32 3.8 32 8.6 32 15.5 25 21 16 29z"/></svg>';
 const HCOLORS = ['#FF6B8A', '#F35F8C', '#E73B3B', '#FB7F77', '#FDC02D', '#2ECC87', '#47B2F7', '#9B6BFF', '#3A3A40'];
@@ -4739,6 +4938,36 @@ function openTg(info) {
   else if (i.hasToken && !i.me && !S.sheet.link) {
     run('api_tgStart', S.auth).then(r => { if (S.sheet && S.sheet.type === 'tg') { S.sheet.link = r.link; openTg(S.sheet.info); } }).catch(fail);
   } else if (i.hasToken && !i.me && S.sheet.link) tgPoll();
+}
+function pushLocal() { try { return localStorage.getItem('push_tok') || ''; } catch (e) { return ''; } }
+function openPush(info) {
+  S.sheet = { type: 'push', info: info || null };
+  const i = info, tok = pushLocal();
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const onHere = !!(i && tok && (i.tails || []).indexOf(tok.slice(-12)) >= 0);
+  const body = !i ? '<div class="imp-box">확인 중…</div>'
+    : !i.ready ? (S.auth.user === 'u1' ? `
+      <div class="imp-box"><b>처음 한 번만 준비해요</b> <span style="color:var(--sub)">(PC에서 하면 편해요)</span><ol>
+        <li>Firebase 콘솔 → ⚙ 프로젝트 설정 → <b>클라우드 메시징</b> → 맨 아래 "웹 푸시 인증서"에서 <b>키 쌍 생성</b> → 나온 긴 키를 복사해서 아래 첫 칸에</li>
+        <li>같은 프로젝트 설정 → <b>서비스 계정</b> → <b>새 비공개 키 생성</b> → 받은 .json 파일을 메모장으로 열어서 내용 전체를 아래 둘째 칸에</li></ol></div>
+      <div class="f"><label><span class="k">웹 푸시 키</span><input id="push-vapid" type="text" autocomplete="off" placeholder="B..."></label></div>
+      <div class="f"><label><span class="k">서비스 계정 키</span><textarea id="push-key" rows="5" autocomplete="off" placeholder='{"type": "service_account", ...}'></textarea></label></div>
+      <div class="lbg-act"><button class="btn" data-act="pushKey">저장</button></div>`
+      : `<div class="imp-box">${esc((S.users[0] || {}).name || '')}님이 먼저 앱 알림을 준비해야 해요.</div>`)
+    : `
+      <div class="imp-box"><b>이 기기 알림 (${esc(me().name)})</b><br>
+        ${onHere ? `✅ 이 기기에서 알림을 받아요. 알림을 누르면 앱이 열리고 그 화면으로 바로 가요.
+          <div class="lbg-act" style="margin-top:10px"><button class="btn" data-act="pushTest">테스트 알림</button><button class="ghost" style="color:var(--sun)" data-act="pushOff">이 기기 알림 끄기</button></div>${tgSchedHtml(i)}
+          <div class="hint" style="padding:6px 0 0">정기 알림 시간은 텔레그램 알림과 같이 바뀌어요</div>`
+        : `상대가 일정·사진·댓글 등을 올리면 이 기기로 알림이 와요.
+          <button class="btn" data-act="pushOn" style="display:block;width:100%;margin:10px 0 6px">🔔 이 기기에서 알림 켜기</button>
+          ${isIos ? '<span style="color:var(--sub);font-size:13px">아이폰은 홈 화면 아이콘으로 연 앱에서만 켤 수 있어요.</span>' : ''}`}</div>
+      <div class="imp-box"><b>상대 알림</b><br>${S.users.filter(u => u.id !== S.auth.user).map(u => `${esc(u.name)}: ${i.users[u.id] ? '✅ 켜짐' : `아직 안 켬 <span style="color:var(--sub)">(${esc(u.name)} 폰의 이 화면에서 "알림 켜기")</span>`}`).join('<br>')}</div>`;
+  setSheet(`
+    <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">앱 알림</span><span></span></div>
+    <div class="sh-b">${body}</div>`);
+  bindTgSched();
+  if (!info) run('api_pushInfo', S.auth).then(r => { if (S.sheet && S.sheet.type === 'push') openPush(r); }).catch(fail);
 }
 const hourKo = h => h < 12 ? `오전 ${h || 12}시` : `오후 ${h - 12 || 12}시`;
 function tgSchedHtml(i) {
@@ -5718,6 +5947,49 @@ const ACT = {
     setHome({ photoData: out.toDataURL('image/jpeg', 0.9).split(',')[1] }, '아이콘을 바꿨어요');
   },
   notes: () => openNotes(false),
+  tgNoteSend: () => tgNoteGo(true),
+  push: () => openPush(),
+  pushKey: async () => {
+    const v = $('#push-vapid').value.trim(), k = $('#push-key').value.trim();
+    if (!v || !k) return toast('두 칸을 모두 채워 주세요');
+    toast('확인하는 중…', 0);
+    try { const r = await run('api_pushSetKey', S.auth, v, k); toast('저장했어요. 이제 알림을 켤 수 있어요'); if (S.sheet && S.sheet.type === 'push') openPush(r); } catch (e) { fail(e); }
+  },
+  pushOn: async () => {
+    const i = S.sheet && S.sheet.info;
+    if (!i || !i.vapid) return;
+    if (!window.V2PUSH) return alert('새 버전 앱에서 켤 수 있어요');
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      return alert(isIos && !navigator.standalone ? '홈 화면 아이콘으로 연 앱에서만 켤 수 있어요'
+        : '이 기기에선 알림을 켤 수 없어요.\n아이폰이면 iOS 16.4 이상에서, Safari로 이 앱을 열고 공유 → "홈 화면에 추가"로 아이콘을 다시 만든 뒤 그 아이콘으로 열어 주세요.');
+    }
+    let perm = 'default';
+    try { perm = await Notification.requestPermission(); } catch (e) {}
+    if (perm !== 'granted') return alert('알림이 허용되지 않았어요.\n아이폰 설정 → 알림에서 이 앱의 알림을 허용한 뒤 다시 눌러 주세요.');
+    toast('켜는 중…', 0);
+    try {
+      const tok = await window.V2PUSH.token(i.vapid);
+      if (!tok) throw new Error('알림 등록에 실패했어요');
+      const r = await run('api_pushOn', S.auth, tok);
+      try { localStorage.setItem('push_tok', tok); } catch (e) {}
+      toast('알림을 켰어요! "테스트 알림"으로 확인해 보세요', 2500);
+      if (S.sheet && S.sheet.type === 'push') openPush(r);
+    } catch (e) { fail(e); }
+  },
+  pushOff: async () => {
+    if (!confirm('이 기기의 앱 알림을 끌까요?')) return;
+    const tok = pushLocal();
+    try {
+      const r = await run('api_pushOff', S.auth, tok || 'none');
+      try { localStorage.removeItem('push_tok'); } catch (e) {}
+      if (window.V2PUSH) window.V2PUSH.off();
+      toast('껐어요');
+      if (S.sheet && S.sheet.type === 'push') openPush(r);
+    } catch (e) { fail(e); }
+  },
+  pushTest: async () => { try { await run('api_pushTest', S.auth); toast('보냈어요. 잠시 뒤 알림이 와요'); } catch (e) { fail(e); } },
+  tgNoteSkip: () => tgNoteGo(false),
   lgPrev: () => {
     $('#imgRoot').innerHTML = `<div class="lgprev">${loginHtml(null)}<div class="lgprev-t"><span>미리보기</span></div><button class="lgprev-x" data-act="lgPrevClose" aria-label="닫기">✕</button></div>`;
   },
@@ -6053,6 +6325,26 @@ ACT.v2Switch = async () => {
   } catch (e) { fail(e); }
 };
 V2.ready.then(() => setTimeout(() => { if (S.auth) V2.dailyClean(); }, 4000));
+
+/* ===== 앱 알림 (푸시) ===== */
+window.V2PUSH = {
+  async token(vapid) {
+    if (firebase.messaging.isSupported && !(await firebase.messaging.isSupported())) throw new Error('이 기기에선 알림을 켤 수 없어요');
+    const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    return firebase.messaging().getToken({ vapidKey: vapid, serviceWorkerRegistration: reg });
+  },
+  async off() { try { await firebase.messaging().deleteToken(); } catch (e) {} },
+};
+(function () {
+  try {
+    const g = new URLSearchParams(location.search).get('go');
+    if (g) { S.pendGo = g; history.replaceState(null, '', location.pathname + location.hash); }
+  } catch (e) {}
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'go') goPush(e.data.go); });
+  try { if (window.Notification && Notification.permission === 'granted') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}); } catch (e) {}
+})();
 
 (async function init() {
   try {
