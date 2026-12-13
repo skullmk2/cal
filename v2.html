@@ -579,6 +579,7 @@ img[data-act="photo"][src^="blob:"],.selw img[src^="blob:"]{opacity:.45}
 .phr-t span{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phr-t small{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phr-m{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;color:var(--sub)}
+#robar{position:fixed;left:50%;bottom:calc(64px + var(--safe-b));transform:translateX(-50%);z-index:94;padding:7px 14px;border-radius:99px;background:#1E1E22e6;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none}
 </style>
 </head>
 <body>
@@ -699,17 +700,17 @@ const REPEATS = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
 /* ---------- 웹 앱 ---------- */
 
 function doGet(e) {
-  if (fsConf_() && !(e && e.parameter && e.parameter.ics)) {
-    return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;padding:40px 24px;text-align:center;line-height:1.6">💕 새 버전으로 옮겼어요.<br>홈 화면의 새 아이콘으로 열어 주세요.</div>')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  }
   // 아이폰 캘린더 구독용 주소 (…/exec?ics=비밀키)
   if (e && e.parameter && e.parameter.ics) {
     if (e.parameter.ics !== icsKey_()) return ContentService.createTextOutput('');
+    _useFs = !!fsConf_();
     return ContentService.createTextOutput(buildIcs_()).setMimeType(ContentService.MimeType.ICAL);
   }
   const t = HtmlService.createTemplateFromFile('Index');
-  t.boot = JSON.stringify(api_publicUsers());
+  const pub = api_publicUsers();
+  // 새 버전으로 갈아탄 뒤에는 시트에 백업된 내용을 "보기 전용"으로 보여줌
+  if (fsConf_()) pub.readOnly = { at: PropertiesService.getScriptProperties().getProperty('SHEET_BACKUP_AT') || '' };
+  t.boot = JSON.stringify(pub);
   return t.evaluate()
     .setTitle(CONFIG.APP_NAME)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover')
@@ -1847,7 +1848,10 @@ function monthlyBackup() {
     props.setProperty('BACKUP_FOLDER_ID', folder.getId());
   }
   const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  if (fsConf_()) folder.createFile(CONFIG.APP_NAME + ' 백업 ' + day + '.json', JSON.stringify(fsAll_()), 'application/json');
+  if (fsConf_()) {
+    folder.createFile(CONFIG.APP_NAME + ' 백업 ' + day + '.json', JSON.stringify(fsAll_()), 'application/json');
+    try { sheetBackup_(); } catch (e) {}
+  }
   else DriveApp.getFileById(ss_().getId()).makeCopy(CONFIG.APP_NAME + ' 백업 ' + day, folder);
   // 오래된 백업은 휴지통으로 (최근 BACKUP_KEEP개만 남김)
   const files = [];
@@ -2045,8 +2049,9 @@ function sheet_(name) {
   return sh;
 }
 
+let _useFs = false, _allowSheetWrite = false;
 function read_(name) {
-  if (fsConf_()) {
+  if (_useFs && fsConf_()) {
     const cols = TABLES[name];
     return (fsAll_()[name] || []).map(r => { const o = {}; cols.forEach(c => { o[c] = r[c] == null ? '' : String(r[c]); }); return o; });
   }
@@ -2104,6 +2109,7 @@ function remove_(name, pred) {
 }
 
 function write_(fn) {
+  if (fsConf_() && !_allowSheetWrite) throw new Error('보기 전용이에요. 새 버전 앱에서 해 주세요');
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -2270,6 +2276,7 @@ function kstNow_() {
 }
 // 예약 실행: 각자 정한 시간이 되면 한 번씩 보냄
 function tgCron() {
+  _useFs = !!fsConf_();
   if (!tgToken_()) return;
   const props = PropertiesService.getScriptProperties();
   const now = kstNow_();
@@ -2430,6 +2437,7 @@ function v2Handle_(q) {
     case 'call': {
       const f = fns[q.fn];
       if (!f) throw new Error('지원하지 않는 기능이에요');
+      _useFs = !!fsConf_();
       return f.apply(null, [q.auth].concat(q.args || []));
     }
     case 'file': {
@@ -2464,7 +2472,10 @@ function v2Handle_(q) {
       return true;
     }
     case 'fsStatus':
-      return !!fsConf_();
+      return { on: !!fsConf_(), backupAt: PropertiesService.getScriptProperties().getProperty('SHEET_BACKUP_AT') || '' };
+    case 'sheetBackup':
+      if (!fsConf_()) throw new Error('새 버전으로 갈아탄 뒤에 쓸 수 있어요');
+      return sheetBackup_();
   }
   throw new Error('알 수 없는 요청이에요');
 }
@@ -2516,13 +2527,43 @@ function fsAll_() {
     (j.documents || []).forEach(d => {
       const id = d.name.split('/').pop(), t = id.split('__')[0];
       const rows = fsVal_((d.fields || {}).rows) || {};
+      if (t === 'props') { out.props = Object.assign(out.props || {}, rows); return; }
       out[t] = (out[t] || []).concat(Object.keys(rows).map(k => rows[k]));
     });
     page = j.nextPageToken || '';
   } while (page);
-  Object.keys(out).forEach(t => out[t].sort((a, b) => (Number(a._o) || 0) - (Number(b._o) || 0)));
+  Object.keys(out).forEach(t => { if (Array.isArray(out[t])) out[t].sort((a, b) => (Number(a._o) || 0) - (Number(b._o) || 0)); });
   _fsAll = out;
   return out;
+}
+
+// 새 버전(Firebase) 데이터를 구글 시트에 통째로 써 넣기 (수동 백업 버튼 + 매달 1일 자동)
+function sheetBackup_() {
+  _useFs = true;
+  const all = fsAll_();
+  _useFs = false;
+  _allowSheetWrite = true;
+  try {
+    Object.keys(TABLES).forEach(t => {
+      const sh = sheet_(t), cols = TABLES[t], rows = all[t] || [];
+      const n = sh.getLastRow();
+      if (n > 1) sh.getRange(2, 1, n - 1, Math.max(cols.length, sh.getLastColumn())).clearContent();
+      if (rows.length) {
+        if (rows.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 1 - sh.getMaxRows());
+        const rg = sh.getRange(2, 1, rows.length, cols.length);
+        rg.setNumberFormat('@');
+        rg.setValues(rows.map(r => rowValues_(t, r)));
+      }
+    });
+    SpreadsheetApp.flush();
+    bump_();
+  } finally { _allowSheetWrite = false; }
+  // 로그인 화면 배경·얼굴 같은 설정도 같이
+  const props = PropertiesService.getScriptProperties(), keep = /^(LOGIN_BG|AVATARS|AV_MODE|HOME_META)$/;
+  Object.keys(all.props || {}).forEach(k => { if (keep.test(k) && all.props[k] != null) props.setProperty(k, String(all.props[k])); });
+  const at = new Date().toISOString();
+  props.setProperty('SHEET_BACKUP_AT', at);
+  return at;
 }
 
 /* ---- 시트 대신 Firebase 데이터(V2DB) 쓰기 ---- */
@@ -5973,12 +6014,27 @@ const __v2sv = settingsView;
 settingsView = function () {
   const sw = V2DB.props.V2_SWITCHED;
   return __v2sv() + `<div class="sec">새 버전 (Firebase)</div><div class="card">
-    ${sw ? `<div class="hint" style="padding:0">✅ 새 버전만 쓰는 중이에요 (${esc(sw.slice(0, 10))}부터). 예전 앱은 닫혔어요.</div>` : `
+    ${sw ? `<div class="hint" style="padding:0 0 10px">✅ 새 버전만 쓰는 중이에요 (${esc(sw.slice(0, 10))}부터).<br>예전 앱 주소는 구글 시트에 백업된 내용을 보기만 하는 용도로 열려요.</div>
+    <button class="btn" data-act="v2SheetBackup" style="width:100%">📤 지금 구글 시트에 백업</button>
+    <div class="hint" style="padding:8px 0 0">마지막 백업: ${esc(v2When(V2DB.props.SHEET_BACKUP_AT))} · 매달 1일 새벽에도 자동으로 백업돼요.</div>` : `
     <div class="hint" style="padding:0 0 10px">지금은 새 버전을 시험하는 중이에요. 예전 앱도 그대로 쓸 수 있어요.</div>
     <button class="btn" data-act="v2Reimport" style="width:100%;margin-bottom:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)">📥 예전 앱 데이터 다시 가져오기</button>
     <button class="btn" data-act="v2Switch" style="width:100%">✅ 이제 새 버전만 쓰기</button>
     <div class="hint" style="padding:8px 0 0">"다시 가져오기"는 새 버전 내용을 예전 앱의 지금 내용으로 덮어써요.<br>"새 버전만 쓰기"를 누르면 예전 앱의 최신 내용을 한 번 더 가져온 뒤, 예전 앱은 닫히고 텔레그램 알림도 새 버전 기준으로 와요.</div>`}
   </div>`;
+};
+function v2When(iso) {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d) ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '아직 없음';
+}
+ACT.v2SheetBackup = async () => {
+  toast('구글 시트에 백업하는 중…', 0);
+  try {
+    const at = await V2.remote('sheetBackup', {});
+    V2Q.props.push(['SHEET_BACKUP_AT', at]); V2DB.props.SHEET_BACKUP_AT = at;
+    await V2.flush(); render();
+    toast('백업했어요. 예전 앱 주소로 확인할 수 있어요', 3000);
+  } catch (e) { fail(e); }
 };
 ACT.v2Reimport = async () => {
   if (!confirm('새 버전의 지금 내용을 예전 앱 내용으로 덮어쓸까요?\n새 버전에서만 저장한 건 사라져요.')) return;
@@ -6003,6 +6059,12 @@ V2.ready.then(() => setTimeout(() => { if (S.auth) V2.dailyClean(); }, 4000));
     const pub = (typeof BOOT === 'object' && BOOT) ? BOOT : await run('api_publicUsers');
     S.users = pub.users; S.both = pub.both; S.appName = pub.appName; S.loginBg = pub.bg || {}; S.avatars = pub.avatars || {}; S.avMode = pub.avMode || 'name'; S.home = pub.home || {}; sendHomeMeta();
     document.title = pub.appName;
+    if (pub.readOnly) {
+      S.readOnly = pub.readOnly;
+      const at = pub.readOnly.at ? new Date(pub.readOnly.at) : null;
+      const when = at && !isNaN(at) ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '아직 없음';
+      document.body.insertAdjacentHTML('beforeend', `<div id="robar">📦 백업 보기 전용 · 마지막 백업 ${when} · 저장은 새 버전에서</div>`);
+    }
   } catch (e) { $('#app').innerHTML = `<div class="boot">연결에 실패했어요. 새로고침해 주세요.<br>${esc(e.message)}</div>`; return; }
   const saved = store.get('auth');
   if (saved) {
