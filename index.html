@@ -160,6 +160,7 @@ input,textarea,select{font:inherit;color:inherit}
 .vcm .vh2{opacity:1;color:#fff}
 .vcm .vh2.on{color:#FF7A95}
 .vcm small{opacity:.6;font-size:11px}
+.msg-more{display:block;margin:8px auto 0;padding:7px 14px;border-radius:99px;background:var(--line);font-size:13px;color:var(--sub)}
 .msg-day{text-align:center;color:var(--sub);font-size:12px;margin:14px 0 8px}
 .msg{display:flex;flex-direction:column;align-items:flex-start;margin:4px 0}
 .msg.mine{align-items:flex-end}
@@ -731,7 +732,8 @@ const TABLES = {
   checks:   ['id', 'eventId', 'text', 'done', 'doneBy', 'createdBy', 'createdAt'],
   activity: ['id', 'type', 'user', 'targetId', 'date', 'text', 'createdAt'], // 새 소식 목록
   media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link'], // 감상 기록
-  msgs:     ['id', 'user', 'text', 'fileId', 'createdAt', 'readAt'], // 쪽지
+  msgs:     ['id', 'user', 'text', 'fileId', 'createdAt', 'readAt'], // 쪽지 (새 버전은 Firestore chat 컬렉션에 하나씩. 시트에는 백업만)
+  chatmeta: ['id', 'last', 'read', 'unread'], // 쪽지 사람별: 마지막으로 보낸 때, 어디까지 읽었는지, 안 읽은 수 (연도별 보낸 수 y2026 등)
 };
 const KINDS = { movie: '🎬', drama: '📺', show: '🎤', book: '📚', perf: '🎭', etc: '🎟️' };
 const ACTIVITY_DAYS = 60; // 새 소식 보관 일수
@@ -982,7 +984,7 @@ function sharedData_() {
     checks: read_('checks'),
     activity: recentActivity_(),
     media: read_('media'),
-    msgs: read_('msgs'),
+    chatmeta: read_('chatmeta'),
     holidays: hol,
   };
   try {
@@ -1001,9 +1003,6 @@ function sharedData_() {
 
 /* ---------- 저장하면서 최신 데이터까지 한 번에 받기 (왕복 1번) ---------- */
 const SAVE_APIS = {
-  api_sendMsg: api_sendMsg,
-  api_readMsgs: api_readMsgs,
-  api_deleteMsg: api_deleteMsg,
   api_saveGeo: api_saveGeo,
   api_setKakaoKey: api_setKakaoKey,
   api_addCheck: api_addCheck,
@@ -1049,40 +1048,22 @@ function api_do(auth, name, args) {
 }
 
 /* ---------- 쪽지 ---------- */
-function api_sendMsg(auth, m) {
-  const me = auth_(auth);
-  const text = clean_(m && m.text, 1000);
-  let fileId = '';
-  if (m && m.photoData) {
-    const f = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(m.photoData), 'image/jpeg', 'msg_' + Date.now() + '.jpg'));
-    shareFile_(f);
-    fileId = f.getId();
+// 새 버전 앱은 쪽지를 Firestore chat 컬렉션에 바로 저장함 (쪽지 하나 = 문서 하나). 여기서는 시트 백업용으로 전부 읽어 옴
+function fsChat_() {
+  const conf = fsConf_(), tok = fsToken_(conf);
+  const base = 'https://firestore.googleapis.com/v1/projects/' + conf.projectId + '/databases/(default)/documents/chat?pageSize=300';
+  const out = [];
+  let page = '';
+  for (let i = 0; i < 300; i++) {
+    const r = UrlFetchApp.fetch(base + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) break;
+    const j = JSON.parse(r.getContentText());
+    (j.documents || []).forEach(d => { const f = {}; Object.keys(d.fields || {}).forEach(k => { f[k] = fsVal_(d.fields[k]); }); out.push(f); });
+    page = j.nextPageToken;
+    if (!page) break;
   }
-  if (!text && !fileId) throw new Error('내용을 입력해 주세요');
-  const obj = { id: uid_(), user: me.id, text, fileId, createdAt: new Date().toISOString(), readAt: '' };
-  write_(() => insert_('msgs', obj));
-  notify_(me, `💌 ${me.name}님의 쪽지\n${text || '📷 사진'}`, 'msgs');
-  return obj;
-}
-// 상대가 보낸 안 읽은 쪽지를 읽음으로
-function api_readMsgs(auth) {
-  const me = auth_(auth);
-  const now = new Date().toISOString();
-  let n = 0;
-  write_(() => read_('msgs').forEach(x => {
-    if (x.user !== me.id && !x.readAt) { update_('msgs', x.id, Object.assign({}, x, { readAt: now })); n++; }
-  }));
-  return n;
-}
-// 내 쪽지만 지울 수 있음 (사진도 휴지통으로)
-function api_deleteMsg(auth, id) {
-  const me = auth_(auth);
-  const x = read_('msgs').find(r => r.id === id);
-  if (!x) return true;
-  if (x.user !== me.id) throw new Error('내 쪽지만 지울 수 있어요');
-  write_(() => remove_('msgs', r => r.id === id));
-  if (x.fileId) { try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {} }
-  return true;
+  return out.sort((a, b) => (+a.ts || 0) - (+b.ts || 0))
+    .map(m => ({ id: m.id, user: m.user, text: m.text || '', fileId: m.fileId || '', createdAt: m.createdAt || '', readAt: '' }));
 }
 
 /* ---------- 장소 지도 (카카오맵) ---------- */
@@ -1981,7 +1962,9 @@ function monthlyBackup() {
   }
   const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   if (fsConf_()) {
-    folder.createFile(CONFIG.APP_NAME + ' 백업 ' + day + '.json', JSON.stringify(fsAll_()), 'application/json');
+    const all = fsAll_();
+    try { all.msgs = fsChat_(); } catch (e) {}
+    folder.createFile(CONFIG.APP_NAME + ' 백업 ' + day + '.json', JSON.stringify(all), 'application/json');
     try { sheetBackup_(); } catch (e) {}
   }
   else DriveApp.getFileById(ss_().getId()).makeCopy(CONFIG.APP_NAME + ' 백업 ' + day, folder);
@@ -2866,6 +2849,7 @@ function fsAll_() {
 function sheetBackup_() {
   _useFs = true;
   const all = fsAll_();
+  try { all.msgs = fsChat_(); } catch (e) { console.warn('chat backup', e); }
   _useFs = false;
   _allowSheetWrite = true;
   try {
@@ -2947,7 +2931,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deleteMsg: api_deleteMsg, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_readMsgs: api_readMsgs, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_sendMsg: api_sendMsg, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -3161,6 +3145,7 @@ var V2 = (function () {
   }
 
   async function dailyClean() {
+    try { await chat.migrate(); } catch (e) { console.warn('chat migrate', e); }
     try {
       let id = ''; try { id = localStorage.getItem('cal_app_id') || ''; } catch (e) {}
       if (/^[A-Za-z0-9_-]{20,200}$/.test(id) && V2DB.props.APP_ID !== id) { V2Q.props.push(['APP_ID', id]); V2DB.props.APP_ID = id; await flush(); }
@@ -3182,7 +3167,106 @@ var V2 = (function () {
   async function signOut() { try { await fauth.signOut(); } catch (e) {} }
   function conf() { return { projectId: FB_CONFIG.projectId, apiKey: FB_CONFIG.apiKey }; }
 
-  return { run, remote, flush, dailyClean, reimport, signOut, conf, ready, get busy() { return me.busy; } };
+
+  /* ===== 쪽지 (채팅): 쪽지 하나 = 문서 하나 (chat 컬렉션). 읽음·안 읽은 수는 tables/chatmeta__0 */
+  const CH = { list: [], sub: null, cb: null, lim: 50, more: true };
+  function chMeta(uid) { return (V2DB.t.chatmeta || []).find(r => r.id === uid) || {}; }
+  function chOther() { return S.users.filter(u => u.id !== S.auth.user).map(u => u.id); }
+  function chMetaSet(rows) {
+    const doc = db.collection('tables').doc('chatmeta__0');
+    const loc = DBB.chatmeta__0 = DBB.chatmeta__0 || {};
+    const FV = firebase.firestore.FieldValue, w = {};
+    Object.keys(rows).forEach(uid => {
+      const r = rows[uid], cur = loc[uid] = Object.assign({ id: uid }, loc[uid] || {});
+      w[uid] = { id: uid };
+      Object.keys(r).forEach(k => {
+        if (r[k] && r[k].inc) { cur[k] = (+cur[k] || 0) + r[k].inc; w[uid][k] = FV.increment(r[k].inc); }
+        else { cur[k] = r[k]; w[uid][k] = r[k]; }
+      });
+    });
+    rebuild(); V2DB.ver++;
+    return doc.set({ rows: w }, { merge: true });
+  }
+  function chEmit() { if (CH.cb) CH.cb(CH.list.slice().sort((a, b) => a.ts - b.ts), CH.more); }
+  const chat = {
+    unread() { return S.auth ? (+chMeta(S.auth.user).unread || 0) : 0; },
+    otherRead() { return Math.min(...chOther().map(u => +chMeta(u).read || 0)); },
+    open(cb) {
+      chat.close(); CH.cb = cb; CH.list = []; CH.more = true;
+      CH.sub = db.collection('chat').orderBy('ts', 'desc').limit(CH.lim).onSnapshot(snap => {
+        const keep = CH.list.filter(m => m.old);
+        const now = []; snap.forEach(d => now.push(d.data()));
+        if (now.length < CH.lim) CH.more = false;
+        const ids = new Set(now.map(m => m.id));
+        CH.list = keep.filter(m => !ids.has(m.id)).concat(now);
+        chEmit();
+      }, err => { console.warn('chat', err); if (CH.cb) CH.cb(null, false, err); });
+    },
+    close() { if (CH.sub) { CH.sub(); CH.sub = null; } CH.cb = null; },
+    async more() {
+      if (!CH.more || !CH.list.length) return;
+      const oldest = Math.min(...CH.list.map(m => m.ts));
+      const snap = await db.collection('chat').orderBy('ts', 'desc').startAfter(oldest).limit(50).get();
+      const got = []; snap.forEach(d => got.push(Object.assign(d.data(), { old: true })));
+      if (got.length < 50) CH.more = false;
+      const ids = new Set(CH.list.map(m => m.id));
+      CH.list = CH.list.concat(got.filter(m => !ids.has(m.id)));
+      chEmit();
+    },
+    async send(text, photo) {
+      await ensureAuth(S.auth);
+      let fileId = '';
+      if (photo) fileId = await remote('file', { data: photo, mime: 'image/jpeg', name: 'msg' });
+      const ts = Date.now(), me = S.auth.user;
+      const id = ts.toString(36) + Math.random().toString(36).slice(2, 7);
+      const m = { id, user: me, text: text || '', fileId, ts, createdAt: new Date(ts).toISOString() };
+      await db.collection('chat').doc(id).set(m);
+      const rows = { [me]: { last: ts, read: ts, unread: 0, ['y' + new Date(ts).getFullYear()]: { inc: 1 } } };
+      chOther().forEach(u => { rows[u] = { unread: { inc: 1 } }; });
+      chMetaSet(rows).catch(() => {});
+      const nm = (S.users.find(u => u.id === me) || {}).name || '';
+      remote('notify', { text: '💌 ' + nm + '님의 쪽지\n' + (text || '📷 사진'), go: 'msgs' }).catch(() => {});
+      return m;
+    },
+    async del(m) {
+      await db.collection('chat').doc(m.id).delete();
+      CH.list = CH.list.filter(x => x.id !== m.id); chEmit();
+      if (m.fileId) remote('trash', { ids: [m.fileId], v: true }).catch(() => {});
+    },
+    markRead() {
+      if (!S.auth) return;
+      const me = chMeta(S.auth.user), last = Math.max(0, ...CH.list.filter(m => m.user !== S.auth.user).map(m => m.ts));
+      if (!(+me.unread) && (+me.read || 0) >= last) return false;
+      chMetaSet({ [S.auth.user]: { unread: 0, read: Math.max(Date.now(), last) } }).catch(() => {});
+      return true;
+    },
+    yearCount(y) { return (V2DB.t.chatmeta || []).reduce((n, r) => n + (+r['y' + y] || 0), 0); },
+    async migrate() {
+      const old = (V2DB.t.msgs || []).filter(m => m && m.id);
+      if (!old.length) return;
+      const batch = db.batch(), col = db.collection('chat');
+      const rows = {};
+      S.users.forEach(u => { rows[u.id] = { id: u.id, last: 0, read: 0, unread: 0 }; });
+      old.forEach(m => {
+        const ts = Date.parse(m.createdAt) || Date.now();
+        batch.set(col.doc(m.id), { id: m.id, user: m.user, text: m.text || '', fileId: m.fileId || '', ts, createdAt: m.createdAt });
+        const r = rows[m.user]; if (!r) return;
+        r.last = Math.max(r.last, ts);
+        r['y' + new Date(ts).getFullYear()] = (r['y' + new Date(ts).getFullYear()] || 0) + 1;
+        S.users.filter(u => u.id !== m.user).forEach(u => {
+          if (m.readAt) rows[u.id].read = Math.max(rows[u.id].read, ts); else rows[u.id].unread++;
+        });
+      });
+      batch.set(db.collection('tables').doc('chatmeta__0'), { rows }, { merge: true });
+      Object.keys(DBB).filter(k => /^msgs__\d+$/.test(k)).forEach(k => batch.delete(db.collection('tables').doc(k)));
+      await batch.commit();
+      Object.keys(DBB).filter(k => /^msgs__\d+$/.test(k)).forEach(k => { delete DBB[k]; });
+      DBB.chatmeta__0 = Object.assign({}, DBB.chatmeta__0 || {}, rows);
+      rebuild(); V2DB.ver++;
+    },
+  };
+
+  return { run, remote, flush, dailyClean, reimport, signOut, conf, ready, chat, get busy() { return me.busy; } };
 })();
 </script>
 <script>
@@ -3214,7 +3298,7 @@ function applyTheme(t) {
 }
 applyTheme(store.get('theme'));
 
-const SAVE_FNS = new Set(['api_sendMsg', 'api_readMsgs', 'api_deleteMsg', 'api_saveGeo', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
+const SAVE_FNS = new Set(['api_saveGeo', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
 function run(fn, ...args) {
   if (!SAVE_FNS.has(fn) || !S.auth) return runRaw(fn, ...args);
   return runRaw('api_do', S.auth, fn, args).then(r => { S.preAll = { d: r.all, t: Date.now() }; return r.result; });
@@ -3310,7 +3394,7 @@ async function reload(silent) {
   S.data = { events: evs.filter(e => !e.deletedAt), comments: d.comments, photos: phs.filter(p => !p.deletedAt), annivs: d.annivs,
     labels: d.labels || [], wishes: d.wishes || [], wcats: d.wcats || [], checks: d.checks || [],
     trashEvents: evs.filter(e => e.deletedAt), trashPhotos: phs.filter(p => p.deletedAt), activity: d.activity || [], media: d.media || [],
-    msgs: d.msgs || [], kakaoKey: d.kakaoKey || '', geo: Object.assign({}, (S.data && S.data.geo) || {}, d.geo || {}) };
+    chatmeta: d.chatmeta || [], kakaoKey: d.kakaoKey || '', geo: Object.assign({}, (S.data && S.data.geo) || {}, d.geo || {}) };
   if (d.seen && (!S.seen || d.seen > S.seen)) S.seen = d.seen;
   if (d.loginBg) S.loginBg = d.loginBg;
   if (d.avatars) S.avatars = d.avatars;
@@ -3831,6 +3915,7 @@ function setSheet(html) {
   if (sh) sh.innerHTML = html; else openSheet(html);
 }
 function closeSheet() {
+  if (S.sheet && S.sheet.type === 'msgs') msgClose();
   $('#sheetRoot').innerHTML = ''; S.sheet = null; S.cmPhoto = null; S.cmReply = null;
   if (S.pending) { S.pending = false; reload(true).catch(() => {}); }
 }
@@ -5176,10 +5261,14 @@ function remindTxt(ev) {
   return x ? x[1] : '';
 }
 
-function msgUnread() { return S.data && S.auth ? (S.data.msgs || []).filter(m => m.user !== S.auth.user && !m.readAt).length : 0; }
+const CHAT = () => (typeof V2 !== 'undefined' && V2.chat) ? V2.chat : null;
+function msgUnread() { const c = CHAT(); return c && S.auth ? c.unread() : 0; }
 function openMsgs() {
+  const c = CHAT();
+  if (!c) return toast('새 버전 앱에서 쓸 수 있어요');
   S.cmPhoto = null;
   S.sheet = { type: 'msgs' };
+  S.chat = { list: null, more: false };
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">💌 쪽지</span><span></span></div>
     <div class="sh-b" id="msg-b"><div id="msg-list">${msgListHtml()}</div></div>
@@ -5194,8 +5283,28 @@ function openMsgs() {
       e.preventDefault(); sendMsg();
     });
   }
-  msgScroll(true);
-  msgMarkRead();
+  const b = $('#msg-b');
+  if (b) b.addEventListener('scroll', () => { if (b.scrollTop < 40 && S.chat && S.chat.more && !S.chat.loading) msgMore(); });
+  c.migrate().catch(() => {}).then(() => {
+    if (!S.sheet || S.sheet.type !== 'msgs') return;
+    let first = true;
+    c.open((list, more, err) => {
+      if (!S.sheet || S.sheet.type !== 'msgs') return;
+      if (err) { $('#msg-list').innerHTML = `<div class="empty" style="padding:40px 16px">쪽지를 불러오지 못했어요.<br>${esc(String(err.code || err.message || err))}</div>`; return; }
+      S.chat.list = list; S.chat.more = more;
+      msgRefresh(first); first = false;
+      if (c.markRead()) render();
+    });
+  });
+}
+function msgClose() { const c = CHAT(); if (c) c.close(); S.chat = null; }
+async function msgMore() {
+  const c = CHAT(), b = $('#msg-b'); if (!c || !b) return;
+  S.chat.loading = true;
+  const h = b.scrollHeight;
+  try { await c.more(); } catch (e) { fail(e); }
+  S.chat.loading = false;
+  b.scrollTop = b.scrollHeight - h + b.scrollTop;
 }
 function msgTime(iso) {
   const d = new Date(iso); if (isNaN(d)) return '';
@@ -5203,10 +5312,11 @@ function msgTime(iso) {
   return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + m;
 }
 function msgListHtml() {
-  const me = S.auth.user;
-  const list = (S.data.msgs || []).slice().sort((a, b) => a.createdAt < b.createdAt ? -1 : 1).concat(S.msgPend || []);
+  if (!S.chat || !S.chat.list) return '<div class="empty" style="padding:40px 0">불러오는 중…</div>';
+  const me = S.auth.user, c = CHAT(), oRead = c ? c.otherRead() : 0;
+  const list = S.chat.list.concat(S.msgPend || []);
   if (!list.length) return '<div class="empty" style="padding:40px 0">아직 쪽지가 없어요.<br>첫 쪽지를 보내보세요 💕</div>';
-  let day = '', out = '';
+  let day = '', out = S.chat.more ? '<button class="msg-more" data-act="msgMore">이전 쪽지 더 보기</button>' : '';
   list.forEach(m => {
     const d = fmt(new Date(m.createdAt));
     if (d !== day) { day = d; out += `<div class="msg-day">${esc(koFull(d))} (${DOW[parse(d).getDay()]})</div>`; }
@@ -5215,7 +5325,7 @@ function msgListHtml() {
     out += `<div class="msg ${mine ? 'mine' : ''}">
       ${mine ? '' : `<div class="msg-who">${avMode() === 'face' ? faceMini(m.user, 22) : ''}${esc(user(m.user).name)}</div>`}
       <div class="msg-row"><div class="msg-bb" ${mine && !m.pend ? `data-act="msgTap" data-id="${m.id}"` : ''}>${img}${m.text ? `<div class="msg-tx">${esc(m.text)}</div>` : ''}</div>
-      <div class="msg-t">${m.pend ? '보내는 중…' : `${mine && !m.readAt ? '<b class="msg-rd">1</b>' : ''}${msgTime(m.createdAt)}`}</div></div></div>`;
+      <div class="msg-t">${m.pend ? '보내는 중…' : `${mine && m.ts > oRead ? '<b class="msg-rd">1</b>' : ''}${msgTime(m.createdAt)}`}</div></div></div>`;
   });
   return out;
 }
@@ -5223,20 +5333,14 @@ function msgScroll(force) {
   const b = $('#msg-b'); if (!b) return;
   if (force || b.scrollHeight - b.scrollTop - b.clientHeight < 160) b.scrollTop = b.scrollHeight;
 }
-function msgRefresh() {
+function msgRefresh(force) {
   const l = $('#msg-list'); if (!l) return;
+  const b = $('#msg-b'), near = b && b.scrollHeight - b.scrollTop - b.clientHeight < 160;
   l.innerHTML = msgListHtml();
   const p = $('#msg-ph'); if (p) p.innerHTML = S.msgPh ? `<div class="cmt-ph"><img src="data:image/jpeg;base64,${S.msgPh}"><button class="msg-phx" data-act="msgPhotoX">✕ 빼기</button></div>` : '';
-  msgScroll(false);
+  if (force || near) msgScroll(true);
 }
-function msgMarkRead() {
-  if (!msgUnread() || S.msgReading) return;
-  S.msgReading = true;
-  const now = new Date().toISOString();
-  (S.data.msgs || []).forEach(m => { if (m.user !== S.auth.user && !m.readAt) m.readAt = now; });
-  render();
-  run('api_readMsgs', S.auth).then(() => reload(true)).catch(() => {}).finally(() => { S.msgReading = false; });
-}
+function msgMarkRead() { const c = CHAT(); if (c && S.chat && S.chat.list && c.markRead()) render(); }
 function pickMsgPhoto() {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/' + '*'; inp.style.display = 'none';
@@ -5250,28 +5354,27 @@ function pickMsgPhoto() {
       S.msgPh = await resizeImg(f, 1600);
       toast('사진을 붙였어요', 1000);
       if (!S.sheet || S.sheet.type !== 'msgs') openMsgs();
-      msgRefresh(); msgScroll(true);
+      msgRefresh(true);
     } catch (e) { fail(e); }
   };
   inp.click();
 }
 async function sendMsg() {
-  const inp = $('#msg-in'); if (!inp) return;
+  const c = CHAT(), inp = $('#msg-in'); if (!c || !inp) return;
   const t = inp.value.trim(), ph = S.msgPh;
   if (!t && !ph) return;
   inp.value = ''; inp.style.height = ''; S.msgPh = null;
-  const tmp = { id: tmpId(), user: S.auth.user, text: t, ph: ph || '', createdAt: new Date().toISOString(), pend: true };
+  const tmp = { id: tmpId(), user: S.auth.user, text: t, ph: ph || '', createdAt: new Date().toISOString(), ts: Date.now(), pend: true };
   (S.msgPend = S.msgPend || []).push(tmp);
-  msgRefresh(); msgScroll(true);
+  msgRefresh(true);
   try {
-    const sv = await withTimeout(run('api_sendMsg', S.auth, { text: t, photoData: ph || '' }), (window.__sw || 45000));
-    if (ph && sv && sv.fileId) (S.localImg = S.localImg || {})[sv.fileId] = 'data:image/jpeg;base64,' + ph;
+    const m = await withTimeout(c.send(t, ph || ''), (window.__sw || 45000));
+    if (ph && m && m.fileId) (S.localImg = S.localImg || {})[m.fileId] = 'data:image/jpeg;base64,' + ph;
     S.msgPend = S.msgPend.filter(x => x !== tmp);
-    await reload(true);
-    if (S.sheet && S.sheet.type === 'msgs') { msgRefresh(); msgScroll(true); }
+    msgRefresh(true); render();
   } catch (e) {
     S.msgPend = S.msgPend.filter(x => x !== tmp);
-    if (e.message === 'TIMEOUT') { toast(LOST_MSG, 4000); reload(true).catch(() => {}); return; }
+    if (e.message === 'TIMEOUT') { toast(LOST_MSG, 4000); msgRefresh(); return; }
     if (!S.msgPh) S.msgPh = ph;
     msgRefresh();
     const i2 = $('#msg-in'); if (i2 && !i2.value) i2.value = t;
@@ -5279,13 +5382,11 @@ async function sendMsg() {
   }
 }
 async function msgTap(id) {
+  const c = CHAT(), m = S.chat && S.chat.list && S.chat.list.find(x => x.id === id);
+  if (!c || !m) return;
   const v = await choose('내 쪽지', [{ label: '🗑️ 지우기', value: 'del' }]);
   if (v !== 'del') return;
-  const keep = (S.data.msgs || []).find(m => m.id === id);
-  S.data.msgs = (S.data.msgs || []).filter(m => m.id !== id);
-  msgRefresh();
-  try { await run('api_deleteMsg', S.auth, id); await reload(true); }
-  catch (e) { if (keep) S.data.msgs.push(keep); msgRefresh(); fail(e); }
+  try { await c.del(m); } catch (e) { fail(e); }
 }
 
 const MAP_KIND = { ev: ['📍', '일정', '#FF6B8A'], wish: ['⭐', '같이 하자', '#9B6BFF'], media: ['🎬', '감상', '#F2A541'] };
@@ -5471,7 +5572,7 @@ function renderRecap() {
   const byU = {}; phs.forEach(p => { byU[p.user] = (byU[p.user] || 0) + 1; });
   const hearts = phs.reduce((n, p) => n + (p.hearts || '').split(',').filter(Boolean).length, 0);
   const cms = S.data.comments.filter(c => !c.deletedAt && inY(c.createdAt)).length;
-  const msgs = (S.data.msgs || []).filter(m => inY(m.createdAt)).length;
+  const msgs = CHAT() ? CHAT().yearCount(y) : 0;
   const pc = {}; evs.forEach(e => { const p = (e.place || '').trim(); if (p) pc[p] = (pc[p] || 0) + 1; });
   const top = Object.keys(pc).sort((a, b) => pc[b] - pc[a]).slice(0, 5);
   const mon = Array(12).fill(0); evs.forEach(e => { mon[+e.start.slice(5, 7) - 1]++; });
@@ -6542,6 +6643,7 @@ const ACT = {
   sendMsg: () => sendMsg(),
   msgPhoto: () => pickMsgPhoto(),
   msgPhotoX: () => { S.msgPh = null; msgRefresh(); },
+  msgMore: () => msgMore(),
   msgImg: d => openImg(d.f),
   msgTap: d => msgTap(d.id),
   map: () => openMap(),
