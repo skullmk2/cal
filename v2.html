@@ -158,6 +158,56 @@ input,textarea,select{font:inherit;color:inherit}
 .vcm .vh2{opacity:1;color:#fff}
 .vcm .vh2.on{color:#FF7A95}
 .vcm small{opacity:.6;font-size:11px}
+.msg-day{text-align:center;color:var(--sub);font-size:12px;margin:14px 0 8px}
+.msg{display:flex;flex-direction:column;align-items:flex-start;margin:4px 0}
+.msg.me{align-items:flex-end}
+.msg-who{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);margin:0 0 3px 2px}
+.msg-row{display:flex;align-items:flex-end;gap:5px;max-width:82%}
+.msg.me .msg-row{flex-direction:row-reverse}
+.msg-bb{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;font-size:15px;line-height:1.45;overflow:hidden}
+.msg.me .msg-bb{background:var(--accent);color:#fff;border-color:var(--accent);border-radius:16px 16px 4px 16px}
+.msg-bb img{display:block;max-width:220px;max-height:280px;border-radius:10px;margin:2px 0}
+.msg-tx{white-space:pre-wrap;word-break:break-word}
+.msg-t{font-size:11px;color:var(--sub);white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end}
+.msg:not(.me) .msg-t{align-items:flex-start}
+.msg-rd{color:var(--accent);font-size:11px}
+.iconbtn.msgb{font-size:19px}
+.map-f{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.map-f button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}
+.map-f button.on{border-color:var(--mk);color:var(--mk);font-weight:600}
+.map-q{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);margin-bottom:8px;font-size:15px}
+.kmap{width:100%;height:56vh;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.kpin{position:relative;width:32px;height:32px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--mk);display:grid;place-items:center;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;border:2px solid #fff}
+.kpin > *, .kpin{line-height:1}
+.kpin.on{outline:3px solid #222}
+.kpin i{position:absolute;top:-6px;right:-6px;transform:rotate(45deg);background:#222;color:#fff;font-style:normal;font-size:10px;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center}
+.map-it{display:block;width:100%;text-align:left;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.map-it span{color:var(--sub);font-size:13px}
+.lnk{color:var(--accent);text-decoration:underline;font-size:inherit}
+.rc-y{display:flex;gap:6px;justify-content:center;margin:4px 0 10px}
+.rc-y button{padding:5px 12px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--sub)}
+.rc-y button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rc-hero{text-align:center;padding:18px 0 14px;color:var(--sub)}
+.rc-big{font-size:44px;font-weight:800;color:var(--accent);letter-spacing:-1px}
+.rc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rc-st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.rc-st b{display:block;font-size:24px}
+.rc-st span{font-size:12px;color:var(--sub)}
+.rc-sec{font-weight:700;font-size:16px;margin:22px 0 8px}
+.rc-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-ph{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;background:var(--card)}
+.rc-ph img{width:100%;height:100%;object-fit:cover}
+.rc-ph span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 7px;border-radius:99px}
+.rc-bars{display:flex;align-items:flex-end;gap:4px;height:110px;padding:0 2px}
+.rc-bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.rc-bars i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--line)}
+.rc-bars i.on{background:var(--accent)}
+.rc-bars span{font-size:10px;color:var(--sub);margin-top:3px}
+.rc-row{display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.rc-posters{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rc-posters button{aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.rc-posters img{width:100%;height:100%;object-fit:cover}
+.rc-np{font-size:11px;padding:4px;color:var(--sub)}
 .cmt-bar{display:flex;gap:8px;padding:10px 12px calc(10px + var(--safe-b));background:var(--card);border-top:1px solid var(--line)}
 .cmt-bar textarea{flex:1;border:1px solid var(--line);border-radius:18px;padding:8px 14px;resize:none;max-height:90px;outline:none;background:var(--bg)}
 .cmt-bar button{color:var(--accent);font-weight:700;padding:0 6px}
@@ -669,7 +719,7 @@ const CONFIG = {
 const HOLIDAY_CAL = 'ko.south_korea#holiday@group.v.calendar.google.com';
 
 const TABLES = {
-  events:   ['id', 'title', 'start', 'end', 'allDay', 'startTime', 'endTime', 'repeat', 'until', 'memo', 'owner', 'createdBy', 'createdAt', 'updatedAt', 'exdates', 'place', 'label', 'deletedAt', 'dday', 'srcUid'],
+  events:   ['id', 'title', 'start', 'end', 'allDay', 'startTime', 'endTime', 'repeat', 'until', 'memo', 'owner', 'createdBy', 'createdAt', 'updatedAt', 'exdates', 'place', 'label', 'deletedAt', 'dday', 'srcUid', 'remind'],
   comments: ['id', 'eventId', 'user', 'text', 'createdAt', 'hearts', 'fileId', 'editedAt', 'parentId', 'replyTo', 'deletedAt'],
   photos:   ['id', 'fileId', 'date', 'eventId', 'caption', 'user', 'createdAt', 'deletedAt', 'hearts', 'takenAt'],
   annivs:   ['id', 'title', 'date', 'mode', 'createdBy', 'createdAt'],
@@ -679,6 +729,7 @@ const TABLES = {
   checks:   ['id', 'eventId', 'text', 'done', 'doneBy', 'createdBy', 'createdAt'],
   activity: ['id', 'type', 'user', 'targetId', 'date', 'text', 'createdAt'], // 새 소식 목록
   media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link'], // 감상 기록
+  msgs:     ['id', 'user', 'text', 'fileId', 'createdAt', 'readAt'], // 쪽지
 };
 const KINDS = { movie: '🎬', drama: '📺', show: '🎤', book: '📚', perf: '🎭', etc: '🎟️' };
 const ACTIVITY_DAYS = 60; // 새 소식 보관 일수
@@ -698,6 +749,7 @@ const TRASH_DAYS = 30;  // 휴지통 보관 일수
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_TIME = /^\d{2}:\d{2}$/;
 const REPEATS = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
+const REMINDS = ['0', '10', '30', '60', '1440']; // 미리 알림: 몇 분 전 (종일 일정은 그날 오전 9시 기준)
 
 /* ---------- 웹 앱 ---------- */
 
@@ -891,6 +943,8 @@ function api_getAll(auth) {
     seen: seenOf_(auth.user),
     upMode: PropertiesService.getScriptProperties().getProperty('UP_MODE_' + auth.user) || 'small',
     noteSeen: PropertiesService.getScriptProperties().getProperty('NOTE_SEEN_' + auth.user) || '',
+    kakaoKey: PropertiesService.getScriptProperties().getProperty('KAKAO_KEY') || '',
+    geo: geoCache_(),
   });
 }
 
@@ -926,6 +980,7 @@ function sharedData_() {
     checks: read_('checks'),
     activity: recentActivity_(),
     media: read_('media'),
+    msgs: read_('msgs'),
     holidays: hol,
   };
   try {
@@ -944,6 +999,11 @@ function sharedData_() {
 
 /* ---------- 저장하면서 최신 데이터까지 한 번에 받기 (왕복 1번) ---------- */
 const SAVE_APIS = {
+  api_sendMsg: api_sendMsg,
+  api_readMsgs: api_readMsgs,
+  api_deleteMsg: api_deleteMsg,
+  api_saveGeo: api_saveGeo,
+  api_setKakaoKey: api_setKakaoKey,
   api_addCheck: api_addCheck,
   api_addComment: api_addComment,
   api_deleteAnniv: api_deleteAnniv,
@@ -984,6 +1044,73 @@ function api_do(auth, name, args) {
   if (!fn) throw new Error('알 수 없는 요청이에요');
   const result = fn.apply(null, args || []);
   return { result: result === undefined ? null : result, all: api_getAll(auth) };
+}
+
+/* ---------- 쪽지 ---------- */
+function api_sendMsg(auth, m) {
+  const me = auth_(auth);
+  const text = clean_(m && m.text, 1000);
+  let fileId = '';
+  if (m && m.photoData) {
+    const f = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(m.photoData), 'image/jpeg', 'msg_' + Date.now() + '.jpg'));
+    shareFile_(f);
+    fileId = f.getId();
+  }
+  if (!text && !fileId) throw new Error('내용을 입력해 주세요');
+  const obj = { id: uid_(), user: me.id, text, fileId, createdAt: new Date().toISOString(), readAt: '' };
+  write_(() => insert_('msgs', obj));
+  notify_(me, `💌 ${me.name}님의 쪽지\n${text || '📷 사진'}`, 'msgs');
+  return obj;
+}
+// 상대가 보낸 안 읽은 쪽지를 읽음으로
+function api_readMsgs(auth) {
+  const me = auth_(auth);
+  const now = new Date().toISOString();
+  let n = 0;
+  write_(() => read_('msgs').forEach(x => {
+    if (x.user !== me.id && !x.readAt) { update_('msgs', x.id, Object.assign({}, x, { readAt: now })); n++; }
+  }));
+  return n;
+}
+// 내 쪽지만 지울 수 있음 (사진도 휴지통으로)
+function api_deleteMsg(auth, id) {
+  const me = auth_(auth);
+  const x = read_('msgs').find(r => r.id === id);
+  if (!x) return true;
+  if (x.user !== me.id) throw new Error('내 쪽지만 지울 수 있어요');
+  write_(() => remove_('msgs', r => r.id === id));
+  if (x.fileId) { try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {} }
+  return true;
+}
+
+/* ---------- 장소 지도 (카카오맵) ---------- */
+// JavaScript 키는 화면에서 쓰는 공개 키(도메인으로 제한됨). 장소 글자 → 좌표는 한 번 찾으면 저장해 둠
+function geoCache_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('GEO_CACHE') || '{}'); } catch (e) { return {}; }
+}
+function api_setKakaoKey(auth, key) {
+  auth_(auth);
+  key = String(key || '').trim();
+  if (key && !/^[0-9a-f]{32}$/i.test(key)) throw new Error('JavaScript 키가 올바르지 않아요 (32자리)');
+  const sp = PropertiesService.getScriptProperties();
+  if (key) sp.setProperty('KAKAO_KEY', key); else sp.deleteProperty('KAKAO_KEY');
+  bump_();
+  return true;
+}
+// items: { '장소 글자': [위도, 경도, '찾은 이름'] 또는 0(못 찾음) 또는 null(지우기) }
+function api_saveGeo(auth, items) {
+  auth_(auth);
+  const g = geoCache_();
+  Object.keys(items || {}).slice(0, 300).forEach(k => {
+    const key = clean_(k, 200), v = items[k];
+    if (!key) return;
+    if (v === null) delete g[key];
+    else if (v === 0) g[key] = 0;
+    else if (Array.isArray(v) && isFinite(v[0]) && isFinite(v[1])) g[key] = [Number(Number(v[0]).toFixed(6)), Number(Number(v[1]).toFixed(6)), clean_(v[2], 80)];
+  });
+  PropertiesService.getScriptProperties().setProperty('GEO_CACHE', JSON.stringify(g));
+  bump_();
+  return true;
 }
 
 /* ---------- 새 소식 ---------- */
@@ -1060,6 +1187,7 @@ function api_saveEvent(auth, ev) {
     title, start: ev.start, end, allDay, startTime, endTime, repeat, until,
     memo: clean_(ev.memo, 2000), owner, updatedAt: now,
     place: clean_(ev.place, 200), label: clean_(ev.label, 40), dday: ev.dday ? '1' : '',
+    remind: REMINDS.indexOf(String(ev.remind == null ? '' : ev.remind)) >= 0 ? String(ev.remind) : '',
   };
 
   let isNew = false;
@@ -2167,9 +2295,10 @@ function tgSend_(chatId, text) {
 }
 
 // 한 사람에게 알림: 앱 푸시가 켜져 있으면 푸시만, 꺼져 있거나 실패하면 텔레그램으로
-function alert_(uid, text, go, tgText) {
-  if (pushSend_(uid, text, go) > 0) return true;
-  return !!(tgToken_() && tgSend_(tgChat_(uid), tgText || text));
+function alert_(uid, text, go, tgText) { return !!alertHow_(uid, text, go, tgText); }
+function alertHow_(uid, text, go, tgText) {
+  if (pushSend_(uid, text, go) > 0) return 'push';
+  return tgToken_() && tgSend_(tgChat_(uid), tgText || text) ? 'tg' : '';
 }
 // 상대에게 알림. go = 알림을 눌렀을 때 갈 곳 (go_ 참고)
 function notify_(by, text, go) {
@@ -2355,15 +2484,18 @@ function api_tgNote(auth, id, text, send) {
   const sp = PropertiesService.getScriptProperties();
   if ((sp.getProperty('TG_NOTE_DONE') || '') >= id) return { already: true, sent: 0 };
   let sent = 0;
+  const res = [];
   if (send) {
     const body = String(text || '').slice(0, 3500);
     CONFIG.USERS.forEach(u => {
-      if (alert_(u.id, '📢 업데이트 소식 · ' + body, 'notes', '📢 ' + CONFIG.APP_NAME + ' 업데이트 소식\n\n' + body)) sent++;
+      const how = alertHow_(u.id, '📢 업데이트 소식 · ' + body, 'notes', '📢 ' + CONFIG.APP_NAME + ' 업데이트 소식\n\n' + body);
+      if (how) sent++;
+      res.push(u.name + ': ' + (how === 'push' ? '앱 알림' : how === 'tg' ? '텔레그램' : '못 보냄'));
     });
     if (!sent) throw new Error('보내지 못했어요. 텔레그램이나 앱 알림 연결을 확인해 주세요');
   }
   sp.setProperty('TG_NOTE_DONE', id);
-  return { sent };
+  return { sent, detail: res.join(' · ') };
 }
 
 function api_tgTest(auth) {
@@ -2417,6 +2549,7 @@ function tgCron() {
   _useFs = !!fsConf_();
   const hasTg = !!tgToken_(), hasPush = pushReady_();
   if (!hasTg && !hasPush) return;
+  try { remindCron_(); } catch (e) { console.warn('remind', e); }
   const props = PropertiesService.getScriptProperties();
   const now = kstNow_();
   CONFIG.USERS.forEach(u => {
@@ -2435,6 +2568,54 @@ function tgCron() {
     });
   });
 }
+// 일정 미리 알림: 10분마다 돌면서 알림 시각이 지난 것만 보냄 (앞뒤 5분 오차)
+function kstMs_(d, t) {
+  const p = d.split('-').map(Number), q = (t || '09:00').split(':').map(Number);
+  return Date.UTC(p[0], p[1] - 1, p[2], q[0], q[1]) - 9 * 3600e3;
+}
+function remindEvents_() {
+  if (!fsConf_()) return read_('events');
+  const conf = fsConf_(), tok = fsToken_(conf), base = 'https://firestore.googleapis.com/v1/projects/' + conf.projectId + '/databases/(default)/documents/tables/events__';
+  const out = [];
+  const rs = UrlFetchApp.fetchAll(Array.from({ length: V2_BUCKETS.events }, (_, i) => ({ url: base + i, headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true })));
+  rs.forEach(r => {
+    if (r.getResponseCode() !== 200) return;
+    const rows = fsVal_((JSON.parse(r.getContentText()).fields || {}).rows) || {};
+    Object.keys(rows).forEach(k => out.push(rows[k]));
+  });
+  return out;
+}
+function remindLabel_(ev, mins) {
+  const allDay = ev.allDay === '1' || !ev.startTime;
+  if (allDay) return mins === 1440 ? '내일' : '오늘';
+  return { 0: '지금', 10: '10분 뒤', 30: '30분 뒤', 60: '1시간 뒤', 1440: '내일' }[mins] || '곧';
+}
+function remindCron_() {
+  const props = PropertiesService.getScriptProperties();
+  const nowMs = Date.now(), ahead = 5 * 60e3;
+  let last = Number(props.getProperty('REMIND_LAST')) || nowMs - 10 * 60e3;
+  if (nowMs - last > 30 * 60e3) last = nowMs - 30 * 60e3;
+  props.setProperty('REMIND_LAST', String(nowMs));
+  const evs = remindEvents_().filter(e => e && e.remind !== '' && e.remind != null && !e.deletedAt);
+  if (!evs.length) return;
+  const today = kstNow_().date;
+  evs.forEach(ev => {
+    const mins = Number(ev.remind);
+    if (!isFinite(mins)) return;
+    for (let k = -1; k <= 2; k++) {
+      const d = addDaysStr_(today, k);
+      if (occStart_(ev, d) !== d) continue;
+      const allDay = ev.allDay === '1' || !ev.startTime;
+      const at = kstMs_(d, allDay ? '09:00' : ev.startTime) - mins * 60e3;
+      if (at <= last + ahead || at > nowMs + ahead) continue;
+      const users = ev.owner === CONFIG.BOTH.id ? CONFIG.USERS : CONFIG.USERS.filter(u => u.id === ev.owner);
+      const when = fmtKo_(d) + ' (' + dowKo_(d) + ')' + (allDay ? '' : ' ' + ev.startTime);
+      const text = '⏰ ' + remindLabel_(ev, mins) + ' · ' + ev.title + '\n' + when + (ev.place ? ' · ' + ev.place : '');
+      users.forEach(u => alert_(u.id, text, go_('event_edit', ev.id, d)));
+    }
+  });
+}
+
 const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
 function dowKo_(d) { const p = d.split('-').map(Number); return DOW_KO[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()]; }
 function occStart_(ev, d) {
@@ -2557,7 +2738,7 @@ function addDaysStr_(s, n) {
  * - "이제 새 버전만 쓰기"를 누르기 전까지는 지금 앱이 그대로 시트를 써요.
  * ===================================================================== */
 const V2_DOMAIN = 'ourcal.app';
-const V2_BUCKETS = { photos: 8, comments: 8, activity: 4, events: 4, media: 2, checks: 2 };
+const V2_BUCKETS = { photos: 8, comments: 8, activity: 4, events: 4, media: 2, checks: 2, msgs: 4 };
 
 function doPost(e) {
   let q = {};
@@ -2764,7 +2945,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deleteMsg: api_deleteMsg, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_readMsgs: api_readMsgs, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_sendMsg: api_sendMsg, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -3031,7 +3212,7 @@ function applyTheme(t) {
 }
 applyTheme(store.get('theme'));
 
-const SAVE_FNS = new Set(['api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
+const SAVE_FNS = new Set(['api_sendMsg', 'api_readMsgs', 'api_deleteMsg', 'api_saveGeo', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
 function run(fn, ...args) {
   if (!SAVE_FNS.has(fn) || !S.auth) return runRaw(fn, ...args);
   return runRaw('api_do', S.auth, fn, args).then(r => { S.preAll = { d: r.all, t: Date.now() }; return r.result; });
@@ -3126,7 +3307,8 @@ async function reload(silent) {
   const evs = d.events || [], phs = d.photos || [];
   S.data = { events: evs.filter(e => !e.deletedAt), comments: d.comments, photos: phs.filter(p => !p.deletedAt), annivs: d.annivs,
     labels: d.labels || [], wishes: d.wishes || [], wcats: d.wcats || [], checks: d.checks || [],
-    trashEvents: evs.filter(e => e.deletedAt), trashPhotos: phs.filter(p => p.deletedAt), activity: d.activity || [], media: d.media || [] };
+    trashEvents: evs.filter(e => e.deletedAt), trashPhotos: phs.filter(p => p.deletedAt), activity: d.activity || [], media: d.media || [],
+    msgs: d.msgs || [], kakaoKey: d.kakaoKey || '', geo: Object.assign({}, (S.data && S.data.geo) || {}, d.geo || {}) };
   if (d.seen && (!S.seen || d.seen > S.seen)) S.seen = d.seen;
   if (d.loginBg) S.loginBg = d.loginBg;
   if (d.avatars) S.avatars = d.avatars;
@@ -3155,6 +3337,7 @@ async function reload(silent) {
   if (S.sheet && S.sheet.type === 'wish') {
     if (S.data.wishes.some(w => w.id === S.sheet.id)) renderWishSheet(true); else closeSheet();
   }
+  if (S.sheet && S.sheet.type === 'msgs') { msgRefresh(); msgMarkRead(); }
   if (S.viewer) refreshViewer();
 }
 
@@ -3314,6 +3497,7 @@ function render() {
        ${t === 'wish' ? `<button class="pill" data-act="${S.listTab === 'media' ? 'newMedia' : S.listTab === 'wish' ? 'newWish' : 'newAny'}">+ 추가</button>` : ''}`;
   $('#app').innerHTML = `
     <header class="top">${head}
+      <button class="iconbtn msgb" data-act="msgs" aria-label="쪽지">💌${msgUnread() ? '<i class="badge">' + (msgUnread() > 9 ? '9+' : msgUnread()) + '</i>' : ''}</button>
       <button class="iconbtn" data-act="feed" aria-label="새 소식">${ICONS.bell}${feedNew().length ? `<i class="badge">${feedNew().length > 9 ? '9+' : feedNew().length}</i>` : ''}</button>
     </header>
     ${t === 'cal' || t === 'photo' ? ddayStrip() : ''}
@@ -3671,6 +3855,7 @@ function renderEventSheet(keep) {
       <div class="meta"><span>누구</span><span class="who-n" style="color:${o.color};font-weight:600">${avMode() === 'face' ? faceMini(ev.owner, 22) : ''}${esc(o.name)}</span><span style="color:var(--sub);width:auto">· ${esc(user(ev.createdBy).name)} 등록</span></div>
       ${lb ? `<div class="meta"><span>라벨</span><span style="color:${lb.color};font-weight:600">${esc(lb.emoji + ' ' + lb.name)}</span></div>` : ''}
       ${ev.place ? `<div class="meta"><span>장소</span><a class="place" href="${esc(mapUrl(ev.place))}" target="_blank" rel="noopener">📍 ${esc(ev.place)} ›</a></div>` : ''}
+      ${ev.remind ? `<div class="meta"><span>알림</span><span>⏰ ${esc(remindTxt(ev))}</span></div>` : ''}
       ${ev.memo ? `<div class="memo">${esc(ev.memo)}</div>` : ''}
       <div class="h4">체크리스트 ${cks.length ? nd + '/' + cks.length : ''}</div>
       ${cks.map(c => `<div class="ck ${c.done === '1' ? 'on' : ''}">
@@ -3878,7 +4063,7 @@ function openForm(id, date, pre) {
     const occ = (back && occStart(ev, back.date)) || ev.start;
     const dur = Math.max(0, diffDays(ev.start, ev.end || ev.start));
     f = Object.assign({}, ev, { allDay: ev.allDay === '1', start: occ, end: addDays(occ, dur), occ, dday: ev.dday === '1' });
-  } else f = Object.assign({ title: '', start: date, end: date, allDay: true, startTime: '', endTime: '', repeat: 'none', until: '', memo: '', owner: S.auth.user, place: '', label: '', dday: false }, pre || {});
+  } else f = Object.assign({ title: '', start: date, end: date, allDay: true, startTime: '', endTime: '', repeat: 'none', until: '', memo: '', owner: S.auth.user, place: '', label: '', dday: false, remind: '' }, pre || {});
   f.newPhotos = [];
   S.sheet = { type: 'form', form: f, back };
   const owners = S.users.concat([S.both]);
@@ -3895,6 +4080,7 @@ function openForm(id, date, pre) {
         <div class="fl"><span class="k">시작</span><input id="f-start" type="date" value="${f.start}"><input id="f-stime" type="time" value="${f.startTime}" class="${f.allDay ? 'hide' : ''}"></div>
         <div class="fl"><span class="k">종료</span><input id="f-end" type="date" value="${f.end || f.start}"><input id="f-etime" type="time" value="${f.endTime}" class="${f.allDay ? 'hide' : ''}"></div>
         <label><span class="k">D-day</span><span class="hint" style="padding:0">위쪽에 남은 날 표시</span><span class="switch"><input id="f-dday" type="checkbox" ${f.dday ? 'checked' : ''}><span></span></span></label>
+        <div class="fl"><span class="k">미리 알림</span><select id="f-remind">${remindOpts(f.allDay, f.remind || '')}</select></div>
       </div>
       <div class="f">
         <div class="fl"><span class="k">반복</span><select id="f-repeat">${Object.keys(REPEAT).map(k => `<option value="${k}" ${f.repeat === k ? 'selected' : ''}>${REPEAT[k]}</option>`).join('')}</select></div>
@@ -3904,7 +4090,10 @@ function openForm(id, date, pre) {
       <div class="f"><div class="fl" style="padding-bottom:0"><span class="k">사진</span><span class="hint" style="padding:0">저장할 때 같이 올라가요</span></div><div class="fph" id="f-ph"></div></div>
       ${ev && ev.repeat !== 'none' ? '<div class="hint">반복 일정은 저장할 때 "이 일정만" 또는 "모든 반복 일정"을 고를 수 있어요.</div>' : ''}
     </div>`);
-  $('#f-allday').addEventListener('change', e => { ['#f-stime', '#f-etime'].forEach(s => $(s).classList.toggle('hide', e.target.checked)); });
+  $('#f-allday').addEventListener('change', e => {
+    ['#f-stime', '#f-etime'].forEach(s => $(s).classList.toggle('hide', e.target.checked));
+    const r = $('#f-remind'); r.innerHTML = remindOpts(e.target.checked, r.value);
+  });
   $('#f-repeat').addEventListener('change', e => $('#f-until-row').classList.toggle('hide', e.target.value === 'none'));
 
   let prevStart = f.start;
@@ -3925,6 +4114,7 @@ async function saveEvent() {
     startTime: $('#f-stime').value, endTime: $('#f-etime').value,
     repeat: $('#f-repeat').value, until: $('#f-until').value, memo: $('#f-memo').value,
     place: $('#f-place').value.trim(), label: f.label || '', wishId: f.wishId || '', dday: $('#f-dday').checked,
+    remind: $('#f-remind').value,
   };
   if (!ev.title) return toast('제목을 입력해 주세요');
   if (!ev.start) return toast('시작 날짜를 골라주세요');
@@ -3965,7 +4155,7 @@ function evLocal(ev, base, id) {
     id, title: ev.title, start: ev.start, end: ev.end || ev.start, allDay: ev.allDay ? '1' : '0',
     startTime: ev.allDay ? '' : (ev.startTime || ''), endTime: ev.allDay ? '' : (ev.endTime || ''),
     repeat: rep, until: rep !== 'none' ? (ev.until || '') : '', memo: ev.memo || '', owner: ev.owner, place: ev.place || '',
-    label: ev.label || '', dday: ev.dday ? '1' : '0', exdates: ev.exdates != null ? ev.exdates : (base ? base.exdates || '' : ''),
+    label: ev.label || '', dday: ev.dday ? '1' : '0', remind: ev.remind || '', exdates: ev.exdates != null ? ev.exdates : (base ? base.exdates || '' : ''),
     createdBy: base ? base.createdBy : S.auth.user, createdAt: base ? base.createdAt : now, updatedAt: now, deletedAt: '', _pend: true,
   });
 }
@@ -4417,6 +4607,11 @@ function settingsView() {
         ? '원본 파일을 그대로 올려서 찍은 날짜·시각, 위치, 카메라 정보가 남아요. 대신 올리는 데 오래 걸리고 드라이브 용량을 많이 써요.'
         : '사진 크기를 줄여서 빠르게 올려요. 찍은 날짜·시각은 앱에 따로 저장되고, 위치·카메라 정보는 빠져요.'}<br>${esc(me().name)}님이 올릴 때만 적용돼요.</div>
     </div>
+    <div class="sec">우리 기록</div>
+    <div style="margin:0 12px">
+      <button class="menu-i" data-act="map">🗺️ 우리가 간 곳</button>
+      <button class="menu-i" data-act="recap">🎁 ${new Date().getFullYear()} 우리 결산</button>
+    </div>
     <div class="sec">관리</div>
     <div style="margin:0 12px">
       <button class="menu-i" data-act="labels">🏷️ 라벨 관리</button>
@@ -4537,6 +4732,7 @@ function goPush(go) {
   S.pendGo = '';
   closeViewer();
   if (go === 'notes') return openNotes(false);
+  if (go === 'msgs') { closeSheet(); return openMsgs(); }
   const p = go.split('~');
   if (p[0] === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '')) { closeSheet(); return goDate(p[1]); }
   if (p[0] === 'a' && p[1]) { closeSheet(); return feedGoA({ type: p[1], targetId: p[2] || '', date: p[3] || '' }); }
@@ -4771,6 +4967,13 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
+  { id: '2026-12-15', date: '2026-12-15', title: '쪽지 · 미리 알림 · 지도 · 결산', secs: [
+    ['💌 쪽지', ['위쪽 💌 버튼으로 둘만의 쪽지를 주고받아요 (사진도 돼요)', '상대가 읽으면 1이 사라지고, 새 쪽지는 알림으로 와요', '내 쪽지를 누르면 지울 수 있어요']],
+    ['⏰ 일정 미리 알림', ['일정 만들 때 "미리 알림"을 고르면 그 시간에 알림이 와요 (정시·10분·30분·1시간·하루 전)', '일정의 "누구"에 해당하는 사람에게 가요. 종일 일정은 당일·전날 오전 9시']],
+    ['🗺️ 우리가 간 곳', ['설정 → 🗺️ 우리가 간 곳에서 일정·같이 하자·감상 기록의 장소를 지도로 봐요', '위에서 종류를 켜고 끄거나 이름으로 찾을 수 있어요. 위치가 틀리면 장소를 눌러 "위치 바꾸기"']],
+    ['🎁 올해 결산', ['설정 → 🎁 우리 결산에서 올해 일정·사진·많이 간 곳·같이 본 것을 한 페이지로 봐요']],
+    ['📢 업데이트 소식', ['[보내기]를 누르면 누구에게 앱 알림·텔레그램 중 어디로 갔는지 보여줘요']],
+  ] },
   { id: '2026-12-13', date: '2026-12-13', title: '새 버전으로 바뀌었어요', secs: [
     ['⚡ 더 빨라졌어요', ['저장하면 화면에 바로 반영돼요 (사진 올리기·댓글·체크 모두)', '상대가 올린 것도 새로고침 없이 바로 보여요']],
     ['🔑 처음 한 번 로그인', ['처음 열 때 얼굴을 고르고 PIN을 한 번 넣어요. 그다음부턴 계속 로그인돼 있어요']],
@@ -4829,7 +5032,7 @@ function tgNoteBox(st, msg) {
   if (!el) return;
   const wrap = 'style="margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--selbg);font-size:14px;line-height:1.5"';
   const btn = 'style="flex:1;padding:10px;border-radius:10px;font-weight:600;font-size:14px;';
-  if (st === 'ask') el.innerHTML = `<div ${wrap}>📨 이 소식을 텔레그램으로 둘 다에게 보낼까요?
+  if (st === 'ask') el.innerHTML = `<div ${wrap}>📨 이 소식을 둘 다에게 보낼까요? <span style="color:var(--sub)">(앱 알림, 꺼져 있으면 텔레그램)</span>
     <div style="display:flex;gap:8px;margin-top:10px"><button ${btn}background:var(--accent);color:#fff" data-act="tgNoteSend">보내기</button><button ${btn}background:var(--card)" data-act="tgNoteSkip">안 보낼래요</button></div></div>`;
   else if (st === 'busy') el.innerHTML = `<div ${wrap}>보내는 중…</div>`;
   else if (st === 'err') el.innerHTML = `<div ${wrap}>${esc(msg)}<div style="display:flex;gap:8px;margin-top:10px"><button ${btn}background:var(--accent);color:#fff" data-act="tgNoteSend">다시 보내기</button><button ${btn}background:var(--card)" data-act="tgNoteSkip">안 보낼래요</button></div></div>`;
@@ -4843,7 +5046,7 @@ function tgNoteGo(send) {
   tgNoteBox('busy');
   run('api_tgNote', S.auth, n.id, send ? noteText(n) : '', !!send).then(r => {
     if (!send) return tgNoteBox('done', '');
-    tgNoteBox('done', r && r.already ? '이미 처리한 소식이에요' : '✅ 텔레그램으로 보냈어요');
+    tgNoteBox('done', r && r.already ? '이미 처리한 소식이에요' : '✅ 보냈어요' + (r && r.detail ? ' · ' + r.detail : ''));
   }).catch(e => tgNoteBox('err', String((e && e.message) || e).replace(/^AUTH:/, '')));
 }
 const HEART_SVG = '<svg viewBox="0 0 32 29"><path fill="#fff" d="M16 29C7 21 0 15.5 0 8.6 0 3.8 3.7 0 8.4 0c3 0 5.8 1.6 7.6 4.1C17.8 1.6 20.6 0 23.6 0 28.3 0 32 3.8 32 8.6 32 15.5 25 21 16 29z"/></svg>';
@@ -4958,6 +5161,354 @@ function pushAsk(n) {
         <button class="mcopy" style="margin:0" data-act="pushNoAsk">안 켤래요</button></div>`);
   }).catch(() => {});
 }
+const REMIND_T = [['', '없음'], ['0', '정시'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전'], ['1440', '하루 전']];
+const REMIND_A = [['', '없음'], ['0', '당일 오전 9시'], ['1440', '전날 오전 9시']];
+function remindOpts(allDay, v) {
+  const L = allDay ? REMIND_A : REMIND_T;
+  const cur = L.some(x => x[0] === v) ? v : '';
+  return L.map(([k, n]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${n}</option>`).join('');
+}
+function remindTxt(ev) {
+  const L = ev.allDay === '1' ? REMIND_A : REMIND_T;
+  const x = L.find(r => r[0] === ev.remind);
+  return x ? x[1] : '';
+}
+
+function msgUnread() { return S.data && S.auth ? (S.data.msgs || []).filter(m => m.user !== S.auth.user && !m.readAt).length : 0; }
+function openMsgs() {
+  S.cmPhoto = null; S.msgPh = null;
+  S.sheet = { type: 'msgs' };
+  setSheet(`
+    <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">💌 쪽지</span><span></span></div>
+    <div class="sh-b" id="msg-b"><div id="msg-list">${msgListHtml()}</div></div>
+    <div id="msg-ph"></div>
+    <div class="cmt-bar"><button class="cmcam" data-act="msgPhoto" aria-label="사진">📷</button><textarea id="msg-in" rows="1" placeholder="쪽지 쓰기" maxlength="1000"></textarea><button data-act="sendMsg">보내기</button></div>`);
+  const ta = $('#msg-in'); if (ta) ta.addEventListener('input', autoGrow);
+  msgScroll(true);
+  msgMarkRead();
+}
+function msgTime(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + m;
+}
+function msgListHtml() {
+  const me = S.auth.user;
+  const list = (S.data.msgs || []).slice().sort((a, b) => a.createdAt < b.createdAt ? -1 : 1).concat(S.msgPend || []);
+  if (!list.length) return '<div class="empty" style="padding:40px 0">아직 쪽지가 없어요.<br>첫 쪽지를 보내보세요 💕</div>';
+  let day = '', out = '';
+  list.forEach(m => {
+    const d = fmt(new Date(m.createdAt));
+    if (d !== day) { day = d; out += `<div class="msg-day">${esc(koFull(d))} (${DOW[parse(d).getDay()]})</div>`; }
+    const mine = m.user === me;
+    const img = m.ph ? `<img src="data:image/jpeg;base64,${m.ph}">` : m.fileId ? `<img src="${imgUrl(m.fileId, 800)}" onerror="this.onerror=null;this.src='${imgFallback(m.fileId, 800)}'" data-act="msgImg" data-f="${m.fileId}">` : '';
+    out += `<div class="msg ${mine ? 'me' : ''}">
+      ${mine ? '' : `<div class="msg-who">${avMode() === 'face' ? faceMini(m.user, 22) : ''}${esc(user(m.user).name)}</div>`}
+      <div class="msg-row"><div class="msg-bb" ${mine && !m.pend ? `data-act="msgTap" data-id="${m.id}"` : ''}>${img}${m.text ? `<div class="msg-tx">${esc(m.text)}</div>` : ''}</div>
+      <div class="msg-t">${m.pend ? '보내는 중…' : `${mine && !m.readAt ? '<b class="msg-rd">1</b>' : ''}${msgTime(m.createdAt)}`}</div></div></div>`;
+  });
+  return out;
+}
+function msgScroll(force) {
+  const b = $('#msg-b'); if (!b) return;
+  if (force || b.scrollHeight - b.scrollTop - b.clientHeight < 160) b.scrollTop = b.scrollHeight;
+}
+function msgRefresh() {
+  const l = $('#msg-list'); if (!l) return;
+  l.innerHTML = msgListHtml();
+  const p = $('#msg-ph'); if (p) p.innerHTML = S.msgPh ? `<div class="cmt-ph"><img src="data:image/jpeg;base64,${S.msgPh}"><button data-act="msgPhotoX">✕ 빼기</button></div>` : '';
+  msgScroll(false);
+}
+function msgMarkRead() {
+  if (!msgUnread() || S.msgReading) return;
+  S.msgReading = true;
+  const now = new Date().toISOString();
+  (S.data.msgs || []).forEach(m => { if (m.user !== S.auth.user && !m.readAt) m.readAt = now; });
+  render();
+  run('api_readMsgs', S.auth).then(() => reload(true)).catch(() => {}).finally(() => { S.msgReading = false; });
+}
+function pickMsgPhoto() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/' + '*';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try { S.msgPh = await resizeImg(f, 1600); msgRefresh(); msgScroll(true); } catch (e) { fail(e); }
+  };
+  inp.click();
+}
+async function sendMsg() {
+  const inp = $('#msg-in'); if (!inp) return;
+  const t = inp.value.trim(), ph = S.msgPh;
+  if (!t && !ph) return;
+  inp.value = ''; inp.style.height = ''; S.msgPh = null;
+  const tmp = { id: tmpId(), user: S.auth.user, text: t, ph: ph || '', createdAt: new Date().toISOString(), pend: true };
+  (S.msgPend = S.msgPend || []).push(tmp);
+  msgRefresh(); msgScroll(true);
+  try {
+    const sv = await withTimeout(run('api_sendMsg', S.auth, { text: t, photoData: ph || '' }), (window.__sw || 45000));
+    if (ph && sv && sv.fileId) (S.localImg = S.localImg || {})[sv.fileId] = 'data:image/jpeg;base64,' + ph;
+    S.msgPend = S.msgPend.filter(x => x !== tmp);
+    await reload(true);
+    if (S.sheet && S.sheet.type === 'msgs') { msgRefresh(); msgScroll(true); }
+  } catch (e) {
+    S.msgPend = S.msgPend.filter(x => x !== tmp);
+    if (e.message === 'TIMEOUT') { toast(LOST_MSG, 4000); reload(true).catch(() => {}); return; }
+    if (!S.msgPh) S.msgPh = ph;
+    msgRefresh();
+    const i2 = $('#msg-in'); if (i2 && !i2.value) i2.value = t;
+    fail(e);
+  }
+}
+async function msgTap(id) {
+  const v = await choose('내 쪽지', [{ label: '🗑️ 지우기', value: 'del' }]);
+  if (v !== 'del') return;
+  const keep = (S.data.msgs || []).find(m => m.id === id);
+  S.data.msgs = (S.data.msgs || []).filter(m => m.id !== id);
+  msgRefresh();
+  try { await run('api_deleteMsg', S.auth, id); await reload(true); }
+  catch (e) { if (keep) S.data.msgs.push(keep); msgRefresh(); fail(e); }
+}
+
+const MAP_KIND = { ev: ['📍', '일정', '#FF6B8A'], wish: ['⭐', '같이 하자', '#9B6BFF'], media: ['🎬', '감상', '#F2A541'] };
+function mapPlaces(year) {
+  const out = {};
+  const add = (place, kind, item) => {
+    const k = String(place || '').trim(); if (!k) return;
+    (out[k] = out[k] || { place: k, items: [] }).items.push(Object.assign({ kind }, item));
+  };
+  const inY = d => !year || (d && d.slice(0, 4) === String(year));
+  S.data.events.filter(e => !e.deletedAt && e.place && inY(e.start)).forEach(e => add(e.place, 'ev', { id: e.id, title: e.title, date: e.start }));
+  if (!year) {
+    S.data.wishes.filter(w => w.place).forEach(w => add(w.place, 'wish', { id: w.id, title: w.title, date: '' }));
+    S.data.media.filter(m => m.place).forEach(m => add(m.place, 'media', { id: m.id, title: m.title, date: m.date || '' }));
+  }
+  return out;
+}
+function kakaoLoad() {
+  const key = S.data.kakaoKey;
+  if (!key) return Promise.reject(new Error('카카오 키가 없어요'));
+  if (window.kakao && kakao.maps && kakao.maps.services) return Promise.resolve();
+  if (S.kakaoP) return S.kakaoP;
+  S.kakaoP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    const to = setTimeout(() => { S.kakaoP = null; rej(new Error('카카오맵을 불러오지 못했어요. 키와 도메인 등록을 확인해 주세요')); }, 12000);
+    s.src = 'https:' + SL2 + 'dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(key) + '&libraries=services&autoload=false';
+    s.onload = () => { try { kakao.maps.load(() => { clearTimeout(to); res(); }); } catch (e) { clearTimeout(to); S.kakaoP = null; rej(e); } };
+    s.onerror = () => { clearTimeout(to); S.kakaoP = null; rej(new Error('카카오맵을 불러오지 못했어요. 키와 도메인 등록을 확인해 주세요')); };
+    document.head.appendChild(s);
+  });
+  return S.kakaoP;
+}
+function kGeo(q) {
+  return new Promise(res => {
+    const OK = kakao.maps.services.Status.OK;
+    new kakao.maps.services.Places().keywordSearch(q, (r, st) => {
+      if (st === OK && r.length) return res(r.slice(0, 8).map(x => [+x.y, +x.x, x.place_name, x.road_address_name || x.address_name || '']));
+      new kakao.maps.services.Geocoder().addressSearch(q, (r2, st2) => res(st2 === OK && r2.length ? r2.slice(0, 5).map(x => [+x.y, +x.x, x.address_name, '']) : []));
+    });
+  });
+}
+function geoOf(place) { const g = S.data.geo || {}; return Object.prototype.hasOwnProperty.call(g, place) ? g[place] : undefined; }
+async function geoFill(places, onStep) {
+  const todo = places.filter(p => geoOf(p) === undefined);
+  const batch = {};
+  for (let i = 0; i < todo.length; i++) {
+    const r = await kGeo(todo[i]);
+    const v = r.length ? [r[0][0], r[0][1], r[0][2]] : 0;
+    (S.data.geo = S.data.geo || {})[todo[i]] = v; batch[todo[i]] = v;
+    if (onStep) onStep(i + 1, todo.length);
+    if (Object.keys(batch).length >= 15 || i === todo.length - 1) {
+      const b = Object.assign({}, batch); Object.keys(batch).forEach(k => delete batch[k]);
+      run('api_saveGeo', S.auth, b).catch(() => {});
+    }
+  }
+  return todo.length;
+}
+function openMap() {
+  S.sheet = { type: 'map', f: { ev: true, wish: true, media: true }, q: '', sel: '' };
+  renderMap();
+}
+function renderMap() {
+  const st = S.sheet; if (!st || st.type !== 'map') return;
+  const key = S.data.kakaoKey;
+  if (!key) {
+    setSheet(`
+      <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">🗺️ 우리가 간 곳</span><span></span></div>
+      <div class="sh-b"><div class="imp-box"><b>처음 한 번만 카카오맵 키를 넣어요</b> <span style="color:var(--sub)">(PC에서 하면 편해요)</span><ol>
+        <li>developers.kakao.com → 내 애플리케이션 → 애플리케이션 추가</li>
+        <li>카카오맵 사용 설정 켜기</li>
+        <li>JavaScript 키에 도메인 <b>https:${SL2}skullmk2.github.io</b> 등록</li>
+        <li>JavaScript 키를 복사해서 아래에 붙여넣기</li></ol></div>
+        <div class="f"><label><span class="k">JavaScript 키</span><input id="kk-in" type="text" autocomplete="off" placeholder="32자리 키"></label></div>
+        <div class="lbg-act"><button class="btn" data-act="kakaoKey">저장</button></div></div>`);
+    return;
+  }
+  const all = mapPlaces(), keys = Object.keys(all);
+  const cnt = k => keys.filter(p => all[p].items.some(i => i.kind === k)).length;
+  setSheet(`
+    <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">🗺️ 우리가 간 곳</span><button data-act="mapKeyEdit" style="color:var(--sub)">키</button></div>
+    <div class="sh-b" style="padding-top:8px">
+      <div class="map-f">${Object.keys(MAP_KIND).map(k => `<button data-act="mapF" data-k="${k}" class="${st.f[k] ? 'on' : ''}" style="--mk:${MAP_KIND[k][2]}">${MAP_KIND[k][0]} ${MAP_KIND[k][1]} ${cnt(k)}</button>`).join('')}</div>
+      <input id="map-q" type="search" class="map-q" placeholder="장소·일정 이름으로 찾기" value="${esc(st.q)}">
+      <div id="kmap" class="kmap"><div class="empty" style="padding-top:40%">지도 불러오는 중…</div></div>
+      <div id="map-st" class="hint" style="padding:6px 2px"></div>
+      <div id="map-info"></div>
+    </div>`);
+  const q = $('#map-q');
+  q.addEventListener('input', () => { st.q = q.value.trim(); mapDraw(); });
+  kakaoLoad().then(async () => {
+    if (!S.sheet || S.sheet.type !== 'map') return;
+    const el = $('#kmap'); el.innerHTML = '';
+    st.map = new kakao.maps.Map(el, { center: new kakao.maps.LatLng(37.5665, 126.978), level: 8 });
+    st.ovs = [];
+    mapDraw(true);
+    const n = await geoFill(keys, (i, t) => { const s = $('#map-st'); if (s) s.textContent = `위치 찾는 중… ${i}/${t}`; });
+    if (n && S.sheet === st) mapDraw(true);
+  }).catch(e => { const el = $('#kmap'); if (el) el.innerHTML = `<div class="empty" style="padding:30% 16px 0">${esc(e.message || String(e))}</div>`; });
+}
+function mapDraw(fit) {
+  const st = S.sheet; if (!st || st.type !== 'map' || !st.map) return;
+  (st.ovs || []).forEach(o => o.setMap(null)); st.ovs = [];
+  const all = mapPlaces(), q = (st.q || '').toLowerCase();
+  const bounds = new kakao.maps.LatLngBounds();
+  let shown = 0;
+  const miss = [];
+  Object.keys(all).forEach(p => {
+    const items = all[p].items.filter(i => st.f[i.kind]);
+    if (!items.length) return;
+    if (q && p.toLowerCase().indexOf(q) < 0 && !items.some(i => i.title.toLowerCase().indexOf(q) >= 0)) return;
+    const g = geoOf(p);
+    if (g === 0) { miss.push(p); return; }
+    if (!g) return;
+    const kind = ['ev', 'media', 'wish'].find(k => items.some(i => i.kind === k));
+    const pos = new kakao.maps.LatLng(g[0], g[1]);
+    const el = document.createElement('div');
+    el.className = 'kpin' + (st.sel === p ? ' on' : '');
+    el.style.setProperty('--mk', MAP_KIND[kind][2]);
+    el.innerHTML = MAP_KIND[kind][0] + (items.length > 1 ? `<i>${items.length}</i>` : '');
+    el.addEventListener('click', ev => { ev.stopPropagation(); st.sel = p; mapInfo(); mapDraw(false); });
+    const ov = new kakao.maps.CustomOverlay({ position: pos, content: el, yAnchor: 1, clickable: true });
+    ov.setMap(st.map); st.ovs.push(ov); bounds.extend(pos); shown++;
+  });
+  const s = $('#map-st');
+  if (s) s.innerHTML = `장소 ${shown}곳` + (miss.length ? ` · <button class="lnk" data-act="mapMiss">위치 못 찾은 곳 ${miss.length}</button>` : '');
+  st.miss = miss;
+  if (fit && shown) { if (shown === 1) { st.map.setCenter(bounds.getSouthWest()); st.map.setLevel(4); } else st.map.setBounds(bounds, 30, 30, 30, 30); }
+  setTimeout(() => { try { st.map.relayout(); } catch (e) {} }, 50);
+}
+function mapInfo() {
+  const st = S.sheet, box = $('#map-info'); if (!box || !st) return;
+  const p = st.sel, all = mapPlaces(), it = all[p];
+  if (!it) { box.innerHTML = ''; return; }
+  const g = geoOf(p);
+  const link = g ? 'https:' + SL2 + 'map.kakao.com/link/map/' + encodeURIComponent(g[2] || p) + ',' + g[0] + ',' + g[1] : mapUrl(p);
+  box.innerHTML = `<div class="imp-box"><b>📍 ${esc(p)}</b>${g && g[2] && g[2] !== p ? ` <span style="color:var(--sub)">(${esc(g[2])})</span>` : ''}
+    ${it.items.map(i => `<button class="map-it" data-act="mapGo" data-k="${i.kind}" data-id="${i.id}" data-d="${i.date || ''}">${MAP_KIND[i.kind][0]} ${esc(i.title)}${i.date ? ` <span>${esc(ko(i.date))}</span>` : ''}</button>`).join('')}
+    <div class="lbg-act" style="margin-top:8px"><a class="ghost" href="${esc(link)}" target="_blank" rel="noopener">카카오맵에서 보기</a><button class="ghost" data-act="mapFix" data-p="${esc(p)}">위치 바꾸기</button></div></div>`;
+}
+async function mapFix(p) {
+  const q = prompt('어디로 찾을까요? (가게 이름이나 주소)', p);
+  if (q == null || !q.trim()) return;
+  try {
+    await kakaoLoad();
+    const r = await kGeo(q.trim());
+    const opts = r.map((x, i) => ({ label: x[2] + (x[3] ? ' · ' + x[3] : ''), value: String(i) }));
+    opts.push({ label: '지도에서 빼기', value: 'none' });
+    const v = await choose(r.length ? '위치 고르기' : '찾지 못했어요', opts);
+    if (v == null) return;
+    const val = v === 'none' ? 0 : [r[+v][0], r[+v][1], r[+v][2]];
+    (S.data.geo = S.data.geo || {})[p] = val;
+    if (S.sheet && S.sheet.type === 'map') { S.sheet.sel = val ? p : ''; mapDraw(!!val); mapInfo(); if (val) S.sheet.map.setCenter(new kakao.maps.LatLng(val[0], val[1])); }
+    await run('api_saveGeo', S.auth, { [p]: val });
+    toast(val ? '위치를 바꿨어요' : '지도에서 뺐어요');
+  } catch (e) { fail(e); }
+}
+async function mapMiss() {
+  const st = S.sheet; if (!st || !st.miss || !st.miss.length) return;
+  const v = await choose('위치를 못 찾은 곳 · 눌러서 직접 찾기', st.miss.map(p => ({ label: p, value: p })));
+  if (v) mapFix(v);
+}
+function mapGo(d) {
+  if (d.k === 'ev') { const ev = S.data.events.find(e => e.id === d.id); if (!ev) return; closeSheet(); goDate(d.d || ev.start); return openEvent(ev.id, d.d || ev.start); }
+  closeSheet();
+  if (d.k === 'wish') return openWish(d.id);
+  if (d.k === 'media') return openMedia(d.id);
+}
+
+function openRecap(y) {
+  S.sheet = { type: 'recap', y: y || new Date().getFullYear() };
+  renderRecap();
+}
+function renderRecap() {
+  const st = S.sheet; if (!st || st.type !== 'recap') return;
+  const y = st.y, ys = String(y), inY = d => !!d && String(d).slice(0, 4) === ys;
+  const years = new Set();
+  S.data.events.forEach(e => { if (!e.deletedAt && e.start) years.add(+e.start.slice(0, 4)); });
+  S.data.photos.forEach(p => { if (!p.deletedAt && p.date) years.add(+p.date.slice(0, 4)); });
+  const ylist = [...years].sort();
+  const evs = S.data.events.filter(e => !e.deletedAt && inY(e.start));
+  const both = evs.filter(e => e.owner === S.both.id).length;
+  const phs = S.data.photos.filter(p => !p.deletedAt && inY(p.date)).sort((a, b) => (a.date + (a.takenAt || '')) < (b.date + (b.takenAt || '')) ? -1 : 1);
+  const byU = {}; phs.forEach(p => { byU[p.user] = (byU[p.user] || 0) + 1; });
+  const hearts = phs.reduce((n, p) => n + (p.hearts || '').split(',').filter(Boolean).length, 0);
+  const cms = S.data.comments.filter(c => !c.deletedAt && inY(c.createdAt)).length;
+  const msgs = (S.data.msgs || []).filter(m => inY(m.createdAt)).length;
+  const pc = {}; evs.forEach(e => { const p = (e.place || '').trim(); if (p) pc[p] = (pc[p] || 0) + 1; });
+  const top = Object.keys(pc).sort((a, b) => pc[b] - pc[a]).slice(0, 5);
+  const mon = Array(12).fill(0); evs.forEach(e => { mon[+e.start.slice(5, 7) - 1]++; });
+  const mx = Math.max(1, ...mon), best = mon.indexOf(Math.max(...mon));
+  const med = S.data.media.filter(m => m.status === 'done' && inY(m.date));
+  const kinds = MKINDS.map(k => [k, med.filter(m => m.kind === k[0]).length]).filter(x => x[1]);
+  const wdone = S.data.wishes.filter(w => w.doneAt && inY(w.doneAt)).length;
+  const lbl = {}; evs.forEach(e => { if (e.label) lbl[e.label] = (lbl[e.label] || 0) + 1; });
+  const topL = Object.keys(lbl).sort((a, b) => lbl[b] - lbl[a]).slice(0, 3).map(id => [labelOf(id), lbl[id]]).filter(x => x[0]);
+  const an = S.data.annivs.find(a => a.mode === 'count' && a.date && a.date <= ys + '-12-31');
+  const endD = todayStr() < ys + '-12-31' ? todayStr() : ys + '-12-31';
+  const anTxt = an ? `${esc(an.title)} ${diffDays(an.date, endD) + 1}일째` : '';
+  const thumb = p => `<button class="rc-ph" data-act="rcPhoto" data-id="${p.id}" data-d="${p.date}"><img src="${imgUrl(p.fileId, 400)}" onerror="this.onerror=null;this.src='${imgFallback(p.fileId, 400)}'"><span>${esc(ko(p.date))}</span></button>`;
+  const poster = m => m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="">` : m.fileId ? `<img src="${imgUrl(m.fileId, 300)}" alt="">` : `<div class="rc-np">${esc(m.title)}</div>`;
+  const stat = (n, t) => `<div class="rc-st"><b>${n}</b><span>${t}</span></div>`;
+  setSheet(`
+    <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">🎁 ${y} 우리 결산</span><span></span></div>
+    <div class="sh-b rc">
+      ${ylist.length > 1 ? `<div class="rc-y">${ylist.map(v => `<button data-act="rcYear" data-y="${v}" class="${v === y ? 'on' : ''}">${v}</button>`).join('')}</div>` : ''}
+      <div class="rc-hero"><div class="rc-big">${y}</div><div>${anTxt ? `올해 마지막 날, ${anTxt} 💕` : '올해 우리가 함께한 기록'}</div></div>
+      <div class="rc-grid">${stat(evs.length, '일정')}${stat(both, '함께한 일정')}${stat(phs.length, '사진')}${stat(hearts, '사진 하트')}${stat(cms, '댓글')}${stat(msgs, '쪽지')}</div>
+      ${phs.length ? `<div class="rc-sec">📷 사진</div>
+        <div class="hint" style="padding:0 0 8px">${S.users.map(u => `${esc(u.name)} ${byU[u.id] || 0}장`).join(' · ')}</div>
+        <div class="rc-two">${thumb(phs[0])}${phs.length > 1 ? thumb(phs[phs.length - 1]) : ''}</div>
+        <div class="hint" style="padding:6px 0 0;text-align:center">올해 첫 사진${phs.length > 1 ? ' · 마지막 사진' : ''}</div>` : ''}
+      ${evs.length ? `<div class="rc-sec">📅 달마다 일정</div>
+        <div class="rc-bars">${mon.map((n, i) => `<div><i style="height:${Math.round(n / mx * 100)}%" class="${i === best && n ? 'on' : ''}"></i><span>${i + 1}</span></div>`).join('')}</div>
+        <div class="hint" style="padding:6px 0 0;text-align:center">가장 바빴던 달은 <b>${best + 1}월</b> (${mon[best]}개)</div>` : ''}
+      ${topL.length ? `<div class="rc-sec">🏷️ 많이 한 일</div>${topL.map(([l, n]) => `<div class="rc-row"><span>${esc(l.emoji + ' ' + l.name)}</span><b>${n}번</b></div>`).join('')}` : ''}
+      ${top.length ? `<div class="rc-sec">📍 많이 간 곳</div>${top.map((p, i) => `<div class="rc-row"><span>${i + 1}. ${esc(p)}</span><b>${pc[p]}번</b></div>`).join('')}` : ''}
+      ${S.data.kakaoKey && Object.keys(pc).length ? `<div id="rmap" class="kmap" style="height:220px;margin-top:10px" data-act="rcMap"></div><div class="hint" style="padding:6px 0 0;text-align:center">지도를 누르면 크게 봐요</div>` : ''}
+      ${med.length ? `<div class="rc-sec">🎬 같이 본 것 ${med.length}개</div>
+        <div class="hint" style="padding:0 0 8px">${kinds.map(([k, n]) => `${k[1]} ${k[2]} ${n}`).join(' · ')}</div>
+        <div class="rc-posters">${med.slice(0, 12).map(m => `<button data-act="rcMedia" data-id="${m.id}">${poster(m)}</button>`).join('')}</div>` : ''}
+      ${wdone ? `<div class="rc-sec">✨ 같이 하자</div><div class="rc-row"><span>이룬 것</span><b>${wdone}개</b></div>` : ''}
+      ${!evs.length && !phs.length ? '<div class="empty" style="padding:30px 0">이 해에는 기록이 없어요</div>' : ''}
+      <div style="height:20px"></div>
+    </div>`);
+  if (S.data.kakaoKey && Object.keys(pc).length) {
+    kakaoLoad().then(async () => {
+      const el = $('#rmap'); if (!el || !S.sheet || S.sheet.type !== 'recap') return;
+      await geoFill(Object.keys(pc));
+      const el2 = $('#rmap'); if (!el2) return;
+      const m = new kakao.maps.Map(el2, { center: new kakao.maps.LatLng(37.5665, 126.978), level: 9, draggable: false, scrollwheel: false, disableDoubleClickZoom: true });
+      const b = new kakao.maps.LatLngBounds(); let n = 0;
+      Object.keys(pc).forEach(p => {
+        const g = geoOf(p); if (!g) return;
+        const d = document.createElement('div'); d.className = 'kpin'; d.style.setProperty('--mk', MAP_KIND.ev[2]); d.innerHTML = '📍';
+        new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(g[0], g[1]), content: d, yAnchor: 1 }).setMap(m);
+        b.extend(new kakao.maps.LatLng(g[0], g[1])); n++;
+      });
+      if (n > 1) m.setBounds(b, 20, 20, 20, 20); else if (n) { m.setCenter(b.getSouthWest()); m.setLevel(5); }
+    }).catch(() => { const el = $('#rmap'); if (el) el.remove(); });
+  }
+}
+
 function pushLocal() { try { return localStorage.getItem('push_tok') || ''; } catch (e) { return ''; } }
 function openPush(info) {
   S.sheet = { type: 'push', info: info || null };
@@ -5968,6 +6519,28 @@ const ACT = {
   notes: () => openNotes(false),
   tgNoteSend: () => tgNoteGo(true),
   push: () => openPush(),
+  msgs: () => openMsgs(),
+  sendMsg: () => sendMsg(),
+  msgPhoto: () => pickMsgPhoto(),
+  msgPhotoX: () => { S.msgPh = null; msgRefresh(); },
+  msgImg: d => openImg(d.f),
+  msgTap: d => msgTap(d.id),
+  map: () => openMap(),
+  mapF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.f[d.k] = !st.f[d.k]; document.querySelectorAll('.map-f button').forEach(b => b.classList.toggle('on', !!st.f[b.dataset.k])); mapDraw(true); },
+  mapGo: d => mapGo(d),
+  mapFix: d => mapFix(d.p),
+  mapMiss: () => mapMiss(),
+  mapKeyEdit: () => { const k = S.data.kakaoKey; S.data.kakaoKey = ''; renderMap(); S.data.kakaoKey = k; const i = $('#kk-in'); if (i) i.value = k || ''; },
+  kakaoKey: async () => {
+    const v = ($('#kk-in').value || '').trim();
+    if (!/^[0-9a-fA-F]{32}$/.test(v)) return toast('32자리 JavaScript 키를 넣어 주세요');
+    try { await run('api_setKakaoKey', S.auth, v); S.data.kakaoKey = v; S.kakaoP = null; toast('저장했어요'); renderMap(); } catch (e) { fail(e); }
+  },
+  recap: () => openRecap(),
+  rcYear: d => { S.sheet.y = +d.y; renderRecap(); },
+  rcPhoto: d => { closeSheet(); goDate(d.d); openViewer('date:' + d.d, d.id); },
+  rcMedia: d => { closeSheet(); openMedia(d.id); },
+  rcMap: () => openMap(),
   pushKey: async () => {
     const v = $('#push-vapid').value.trim(), k = $('#push-key').value.trim();
     if (!v || !k) return toast('두 칸을 모두 채워 주세요');
