@@ -151,6 +151,8 @@ input,textarea,select{font:inherit;color:inherit}
 .cmt-bar .cmcam{color:var(--ink);font-weight:400;font-size:19px;padding:0 2px}
 .imgov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center}
 .imgov img{max-width:100%;max-height:100%;object-fit:contain}
+.imgov .cx{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));color:#fff;font-size:15px;padding:8px 14px;border-radius:99px;background:#ffffff26}
+.cmt-ph .msg-phx{font-size:14px;color:var(--sub);background:var(--line);padding:7px 14px;border-radius:99px;margin-top:14px;font-weight:600}
 .imgov .sv{position:absolute;right:16px;bottom:calc(20px + var(--safe-b));color:#fff;font-size:14px;padding:8px 14px;border-radius:99px;background:#ffffff22;text-decoration:none}
 .wact{display:flex;gap:8px;margin:14px 0 4px}
 .wact button,.wact a{flex:1;text-align:center;font-size:14px;padding:11px;border-radius:12px;background:var(--card);color:inherit;text-decoration:none;font-weight:600}
@@ -3375,7 +3377,7 @@ async function checkVer() {
   try {
     const v = await run('api_getVersion', S.auth);
     if (v !== S.ver) {
-      if (S.sheet && ['event', 'media', 'wish'].indexOf(S.sheet.type) < 0) S.pending = true;
+      if (S.sheet && ['event', 'media', 'wish', 'msgs'].indexOf(S.sheet.type) < 0) S.pending = true;
       else await reload(true);
     }
   } catch (e) {  }
@@ -3958,7 +3960,7 @@ async function cmEdit(id) {
   catch (e) { fail(e); }
 }
 function openImg(f) {
-  $('#imgRoot').innerHTML = `<div class="imgov" data-act="imgClose"><img src="${imgUrl(f, 1600)}" onerror="this.onerror=null;this.src='${imgFallback(f, 1600)}'"><a class="sv" href="${imgUrl(f, 1600)}" target="_blank" rel="noopener" data-act="noop">저장</a></div>`;
+  $('#imgRoot').innerHTML = `<div class="imgov" data-act="imgClose"><img src="${imgUrl(f, 1600)}" onerror="this.onerror=null;this.src='${imgFallback(f, 1600)}'"><a class="sv" href="${imgUrl(f, 1600)}" target="_blank" rel="noopener" data-act="noop">저장</a><button class="cx" data-act="imgClose">✕ 닫기</button></div>`;
 }
 function autoGrow(e) { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 90) + 'px'; }
 
@@ -5176,12 +5178,12 @@ function remindTxt(ev) {
 
 function msgUnread() { return S.data && S.auth ? (S.data.msgs || []).filter(m => m.user !== S.auth.user && !m.readAt).length : 0; }
 function openMsgs() {
-  S.cmPhoto = null; S.msgPh = null;
+  S.cmPhoto = null;
   S.sheet = { type: 'msgs' };
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">💌 쪽지</span><span></span></div>
     <div class="sh-b" id="msg-b"><div id="msg-list">${msgListHtml()}</div></div>
-    <div id="msg-ph"></div>
+    <div id="msg-ph">${S.msgPh ? `<div class="cmt-ph"><img src="data:image/jpeg;base64,${S.msgPh}"><button class="msg-phx" data-act="msgPhotoX">✕ 빼기</button></div>` : ''}</div>
     <div class="cmt-bar"><button class="cmcam" data-act="msgPhoto" aria-label="사진">📷</button><textarea id="msg-in" rows="1" placeholder="쪽지 쓰기" maxlength="1000"></textarea><button data-act="sendMsg">보내기</button></div>`);
   const ta = $('#msg-in');
   if (ta) {
@@ -5224,7 +5226,7 @@ function msgScroll(force) {
 function msgRefresh() {
   const l = $('#msg-list'); if (!l) return;
   l.innerHTML = msgListHtml();
-  const p = $('#msg-ph'); if (p) p.innerHTML = S.msgPh ? `<div class="cmt-ph"><img src="data:image/jpeg;base64,${S.msgPh}"><button data-act="msgPhotoX">✕ 빼기</button></div>` : '';
+  const p = $('#msg-ph'); if (p) p.innerHTML = S.msgPh ? `<div class="cmt-ph"><img src="data:image/jpeg;base64,${S.msgPh}"><button class="msg-phx" data-act="msgPhotoX">✕ 빼기</button></div>` : '';
   msgScroll(false);
 }
 function msgMarkRead() {
@@ -5237,10 +5239,19 @@ function msgMarkRead() {
 }
 function pickMsgPhoto() {
   const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/' + '*';
+  inp.type = 'file'; inp.accept = 'image/' + '*'; inp.style.display = 'none';
+  document.body.appendChild(inp);
   inp.onchange = async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
-    try { S.msgPh = await resizeImg(f, 1600); msgRefresh(); msgScroll(true); } catch (e) { fail(e); }
+    const f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    toast('사진 준비 중…', 0);
+    try {
+      S.msgPh = await resizeImg(f, 1600);
+      toast('사진을 붙였어요', 1000);
+      if (!S.sheet || S.sheet.type !== 'msgs') openMsgs();
+      msgRefresh(); msgScroll(true);
+    } catch (e) { fail(e); }
   };
   inp.click();
 }
@@ -6864,6 +6875,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'pin') doLogin();
+  if (e.key === 'Escape' && $('#imgRoot').innerHTML) { e.preventDefault(); $('#imgRoot').innerHTML = ''; }
+  else if (e.key === 'Escape' && S.sheet && S.sheet.type === 'msgs' && !$('.ch-box')) { e.preventDefault(); closeSheet(); }
   if (e.key === 'Enter' && e.target.id === 'ck-new' && !e.isComposing) { e.preventDefault(); addCheck(); }
   if (e.key === 'Enter' && e.target.id === 'vc' && !e.isComposing) { e.preventDefault(); sendPhotoCm(); }
   if (e.key === 'Enter' && e.target.id === 'm-note' && !e.isComposing) { e.preventDefault(); saveNote(); }
