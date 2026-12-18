@@ -179,12 +179,25 @@ input,textarea,select{font:inherit;color:inherit}
 .map-f button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}
 .map-f button.on{border-color:var(--mk);color:var(--mk);font-weight:600}
 .map-q{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);margin-bottom:8px;font-size:15px}
-.kmap{width:100%;height:56vh;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.kmap{width:100%;height:46vh;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
 .kpin{position:relative;width:32px;height:32px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--mk);display:grid;place-items:center;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;border:2px solid #fff}
 .kpin > *, .kpin{line-height:1}
 .kpin.on{outline:3px solid #222}
 .kpin b{display:block;transform:rotate(45deg);font-weight:400}
 .map-kf{margin-top:-2px}
+.ml-h{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 6px}
+.ml-h span{display:flex;gap:4px}
+.ml-h span button{padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--sub)}
+.ml-h span button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.ml{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ml-r{border-bottom:1px solid var(--line)}
+.ml-r:last-child{border-bottom:0}
+.ml-r.on{background:var(--selbg)}
+.ml-t{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:11px 12px}
+.ml-n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-s{font-size:12px;color:var(--sub);white-space:nowrap}
+.ml-s em{font-style:normal;color:var(--sun)}
+.ml-x{padding:0 12px 12px}
 .map-fl{font-size:12px;color:var(--sub);align-self:center;min-width:28px}
 .pp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 2px}
 .pp > button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}
@@ -5643,7 +5656,7 @@ async function kindFlow(text, after) {
 }
 
 function openMap(focus) {
-  S.sheet = { type: 'map', src: 'all', kind: 'all', q: '', sel: focus || '', focus: focus || '' };
+  S.sheet = { type: 'map', src: 'all', kind: 'all', q: '', sel: focus || '', focus: focus || '', sort: 'cnt' };
   placeInit();
   renderMap();
 }
@@ -5673,7 +5686,7 @@ function renderMap() {
       <input id="map-q" type="search" class="map-q" placeholder="장소·일정 이름으로 찾기" value="${esc(st.q)}">
       <div id="kmap" class="kmap"><div class="empty" style="padding-top:40%">지도 불러오는 중…</div></div>
       <div id="map-st" class="hint" style="padding:6px 2px"></div>
-      <div id="map-info"></div>
+      <div id="map-list"></div>
     </div>`);
   const q = $('#map-q');
   q.addEventListener('input', () => { st.q = q.value.trim(); mapDraw(); });
@@ -5696,8 +5709,9 @@ function mapChips() {
 function mapFocus(p) {
   const st = S.sheet; if (!st || !st.map) return;
   const g = geoOf(p);
-  st.sel = p; mapInfo();
-  if (g) { st.map.setCenter(new kakao.maps.LatLng(g[0], g[1])); st.map.setLevel(4); mapDraw(false); }
+  st.sel = p;
+  if (g) { st.map.setCenter(new kakao.maps.LatLng(g[0], g[1])); st.map.setLevel(4); }
+  mapDraw(false); mapRowScroll();
 }
 function mapDraw(fit) {
   const st = S.sheet; if (!st || st.type !== 'map' || !st.map) return;
@@ -5705,7 +5719,7 @@ function mapDraw(fit) {
   const all = mapPlaces(), q = (st.q || '').toLowerCase();
   const bounds = new kakao.maps.LatLngBounds();
   let shown = 0;
-  const miss = [], priv = [];
+  const miss = [], priv = [], rows = [];
   Object.keys(all).forEach(p => {
     const items = all[p].items.filter(i => st.src === 'all' || i.kind === st.src);
     if (!items.length) return;
@@ -5714,6 +5728,7 @@ function mapDraw(fit) {
     const pk = PK((pkOf(p) || {}).k || 'etc');
     if (st.kind !== 'all' && st.kind !== pk[0]) return;
     const g = geoOf(p);
+    rows.push({ p, items, pk, g });
     if (g === 0) { miss.push(p); return; }
     if (!g) return;
     const pos = new kakao.maps.LatLng(g[0], g[1]);
@@ -5721,7 +5736,7 @@ function mapDraw(fit) {
     el.className = 'kpin' + (st.sel === p ? ' on' : '');
     el.style.setProperty('--mk', pk[3]);
     el.innerHTML = `<b>${pk[1]}</b>` + (items.length > 1 ? `<i>${items.length}</i>` : '');
-    el.addEventListener('click', ev => { ev.stopPropagation(); st.sel = p; mapInfo(); mapDraw(false); });
+    el.addEventListener('click', ev => { ev.stopPropagation(); st.sel = p; mapDraw(false); mapRowScroll(); });
     const ov = new kakao.maps.CustomOverlay({ position: pos, content: el, yAnchor: 1, clickable: true });
     ov.setMap(st.map); st.ovs.push(ov); bounds.extend(pos); shown++;
   });
@@ -5730,20 +5745,31 @@ function mapDraw(fit) {
     + (!shown && (st.src !== 'all' || st.kind !== 'all' || st.q) ? ' · <button class="lnk" data-act="mapAll">조건 지우고 전체 보기</button>' : '')
     + (priv.length ? ` · <button class="lnk" data-act="mapPriv">🏠 개인공간 ${priv.length}</button>` : '')
     + (miss.length ? ` · <button class="lnk" data-act="mapMiss">위치 못 찾은 곳 ${miss.length}</button>` : '');
-  st.miss = miss; st.priv = priv;
+  st.miss = miss; st.priv = priv; st.rows = rows;
+  mapList();
   if (fit && shown) { if (shown === 1) { st.map.setCenter(bounds.getSouthWest()); st.map.setLevel(4); } else st.map.setBounds(bounds, 30, 30, 30, 30); }
   setTimeout(() => { try { st.map.relayout(); } catch (e) {} }, 50);
 }
-function mapInfo() {
-  const st = S.sheet, box = $('#map-info'); if (!box || !st) return;
-  const p = st.sel, all = mapPlaces(), it = all[p];
-  if (!it) { box.innerHTML = ''; return; }
-  const g = geoOf(p), v = pkOf(p), pk = PK((v || {}).k || 'etc');
-  const link = g ? 'https:' + SL2 + 'map.kakao.com/link/map/' + encodeURIComponent(g[2] || p) + ',' + g[0] + ',' + g[1] : mapUrl(p);
-  box.innerHTML = `<div class="imp-box"><b>${pk[1]} ${esc(p)}</b>${g && g[2] && g[2] !== p ? ` <span style="color:var(--sub)">(${esc(g[2])})</span>` : ''}
-    ${isHiddenPlace(p) ? '<div class="hint" style="padding:4px 0 0">🏠 개인공간이라 지도에 안 보여요</div>' : ''}
-    ${it.items.map(i => `<button class="map-it" data-act="mapGo" data-k="${i.kind}" data-id="${i.id}" data-d="${i.date || ''}">${MAP_KIND[i.kind][0]} ${esc(i.title)}${i.date ? ` <span>${esc(ko(i.date))}</span>` : ''}</button>`).join('')}
-    <div class="lbg-act" style="margin-top:8px;flex-wrap:wrap">${g ? `<a class="ghost" href="${esc(link)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}<button class="ghost" data-act="mapKind" data-p="${esc(p)}">종류 바꾸기</button>${(v || {}).k === 'private' ? '' : `<button class="ghost" data-act="mapFix" data-p="${esc(p)}">위치 바꾸기</button>`}</div></div>`;
+function mapInfo() { mapList(); }
+function mapList() {
+  const st = S.sheet, box = $('#map-list'); if (!box || !st || !st.rows) return;
+  const last = r => r.items.reduce((m, i) => (i.date && i.date > m ? i.date : m), '');
+  const rows = st.rows.slice().sort((a, b) => st.sort === 'recent' ? (last(b) > last(a) ? 1 : last(b) < last(a) ? -1 : b.items.length - a.items.length) : (b.items.length - a.items.length || (last(b) > last(a) ? 1 : -1)));
+  if (!rows.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="ml-h"><b>장소 목록 ${rows.length}</b><span><button data-act="mapSort" data-k="cnt" class="${st.sort === 'cnt' ? 'on' : ''}">많이 간 순</button><button data-act="mapSort" data-k="recent" class="${st.sort === 'recent' ? 'on' : ''}">최근 순</button></span></div>
+    <div class="ml">${rows.map(r => {
+      const on = st.sel === r.p, d = last(r), g = r.g;
+      const link = g ? 'https:' + SL2 + 'map.kakao.com/link/map/' + encodeURIComponent(g[2] || r.p) + ',' + g[0] + ',' + g[1] : '';
+      return `<div class="ml-r${on ? ' on' : ''}" data-p="${esc(r.p)}"><button class="ml-t" data-act="mapRow" data-p="${esc(r.p)}"><span class="ml-n">${r.pk[1]} ${esc(r.p)}</span><span class="ml-s">${r.items.length}번${d ? ' · 최근 ' + esc(ko(d)) : ''}${g ? '' : ' · <em>위치 없음</em>'}</span></button>
+      ${on ? `<div class="ml-x">${g && g[2] && g[2] !== r.p ? `<div class="hint" style="padding:0 0 4px">카카오: ${esc(g[2])}</div>` : ''}
+        ${r.items.map(i => `<button class="map-it" data-act="mapGo" data-k="${i.kind}" data-id="${i.id}" data-d="${i.date || ''}">${MAP_KIND[i.kind][0]} ${esc(i.title)}${i.date ? ` <span>${esc(ko(i.date))}</span>` : ''}</button>`).join('')}
+        <div class="lbg-act" style="margin-top:8px;flex-wrap:wrap">${link ? `<a class="ghost" href="${esc(link)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}<button class="ghost" data-act="mapKind" data-p="${esc(r.p)}">종류 바꾸기</button>${(pkOf(r.p) || {}).k === 'private' ? '' : `<button class="ghost" data-act="mapFix" data-p="${esc(r.p)}">위치 ${g ? '바꾸기' : '찾기'}</button>`}</div></div>` : ''}</div>`;
+    }).join('')}</div>`;
+}
+function mapRowScroll() {
+  const st = S.sheet; if (!st) return;
+  const el = [...document.querySelectorAll('.ml-r')].find(x => x.dataset.p === st.sel);
+  if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 async function mapFix(p) {
   const q = prompt('어디로 찾을까요? (가게 이름이나 주소)', p);
@@ -5759,7 +5785,7 @@ async function mapFix(p) {
     const x = r[+v];
     const cur = (pkOf(p) || {}).k;
     await savePlaces({ [p]: { g: [x.lat, x.lng, x.name], k: cur && cur !== 'private' ? cur : x.kind } });
-    if (S.sheet && S.sheet.type === 'map') { S.sheet.sel = p; mapDraw(false); mapInfo(); S.sheet.map.setCenter(new kakao.maps.LatLng(x.lat, x.lng)); }
+    if (S.sheet && S.sheet.type === 'map') { S.sheet.sel = p; S.sheet.map.setCenter(new kakao.maps.LatLng(x.lat, x.lng)); mapDraw(false); }
     toast('위치를 바꿨어요');
   } catch (e) { fail(e); }
 }
@@ -6813,6 +6839,8 @@ const ACT = {
   mapKeyEdit: () => { S.sheet.keyEdit = true; renderMap(); },
   mapKF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.kind = st.kind === d.k ? 'all' : d.k; mapChips(); mapDraw(true); },
   mapKind: d => kindFlow(d.p, mapRedraw),
+  mapSort: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.sort = d.k; mapList(); },
+  mapRow: d => { const st = S.sheet; if (!st || st.type !== 'map') return; if (st.sel === d.p) { st.sel = ''; mapDraw(false); return; } mapFocus(d.p); },
   mapPriv: () => mapPriv(),
   placeOpen: d => openPlace(d.p),
   ppFind: d => ppFind(d.i),
