@@ -185,6 +185,7 @@ input,textarea,select{font:inherit;color:inherit}
 .kpin.on{outline:3px solid #222}
 .kpin b{display:block;transform:rotate(45deg);font-weight:400}
 .map-kf{margin-top:-2px}
+.map-fl{font-size:12px;color:var(--sub);align-self:center;min-width:28px}
 .pp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 2px}
 .pp > button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}
 .pp > button.pp-go{border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -5553,13 +5554,18 @@ function geoOf(place) {
   const g = S.data.geo || {}; return Object.prototype.hasOwnProperty.call(g, place) ? g[place] : undefined;
 }
 async function geoFill(places, onStep) {
-  const todo = places.filter(p => !pkOf(p) || pkOf(p).k !== 'private').filter(p => geoOf(p) === undefined);
+  const todo = places.filter(p => !pkOf(p) || pkOf(p).k !== 'private').filter(p => geoOf(p) === undefined || (Array.isArray(geoOf(p)) && !pkOf(p)));
   const batch = {};
   for (let i = 0; i < todo.length; i++) {
+    const old = geoOf(todo[i]);
     const r = await kGeo(todo[i]);
-    const v = r.length ? [r[0].lat, r[0].lng, r[0].name] : 0;
-    batch[todo[i]] = r.length ? { g: v, k: (pkOf(todo[i]) || {}).k || r[0].kind } : { g: 0 };
-    (S.data.geo = S.data.geo || {})[todo[i]] = v;
+    if (Array.isArray(old)) {
+      batch[todo[i]] = { k: r.length ? r[0].kind : 'etc' };
+    } else {
+      const v = r.length ? [r[0].lat, r[0].lng, r[0].name] : 0;
+      batch[todo[i]] = r.length ? { g: v, k: (pkOf(todo[i]) || {}).k || r[0].kind } : { g: 0 };
+      (S.data.geo = S.data.geo || {})[todo[i]] = v;
+    }
     if (onStep) onStep(i + 1, todo.length);
     if (Object.keys(batch).length >= 15 || i === todo.length - 1) {
       const b = Object.assign({}, batch); Object.keys(batch).forEach(k => delete batch[k]);
@@ -5637,8 +5643,7 @@ async function kindFlow(text, after) {
 }
 
 function openMap(focus) {
-  S.sheet = { type: 'map', f: { ev: true, wish: true, media: true }, kf: {}, q: '', sel: focus || '', focus: focus || '' };
-  PKINDS.forEach(k => { S.sheet.kf[k[0]] = true; });
+  S.sheet = { type: 'map', src: 'all', kind: 'all', q: '', sel: focus || '', focus: focus || '' };
   placeInit();
   renderMap();
 }
@@ -5663,8 +5668,8 @@ function renderMap() {
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">🗺️ 우리가 간 곳</span><button data-act="mapKeyEdit" style="color:var(--sub)">키</button></div>
     <div class="sh-b" style="padding-top:8px">
-      <div class="map-f">${Object.keys(MAP_KIND).map(k => `<button data-act="mapF" data-k="${k}" class="${st.f[k] ? 'on' : ''}" style="--mk:${MAP_KIND[k][2]}">${MAP_KIND[k][0]} ${MAP_KIND[k][1]} ${cnt(k)}</button>`).join('')}</div>
-      <div class="map-f map-kf">${PKINDS.filter(k => kcnt(k[0])).map(k => `<button data-act="mapKF" data-k="${k[0]}" class="${st.kf[k[0]] ? 'on' : ''}" style="--mk:${k[3]}">${k[1]} ${k[2]} ${kcnt(k[0])}</button>`).join('')}</div>
+      <div class="map-f"><span class="map-fl">기록</span><button data-act="mapF" data-k="all" class="${st.src === 'all' ? 'on' : ''}" style="--mk:var(--accent)">전체</button>${Object.keys(MAP_KIND).filter(k => cnt(k)).map(k => `<button data-act="mapF" data-k="${k}" class="${st.src === k ? 'on' : ''}" style="--mk:${MAP_KIND[k][2]}">${MAP_KIND[k][0]} ${MAP_KIND[k][1]} ${cnt(k)}</button>`).join('')}</div>
+      <div class="map-f map-kf"><span class="map-fl">종류</span><button data-act="mapKF" data-k="all" class="${st.kind === 'all' ? 'on' : ''}" style="--mk:var(--accent)">전체</button>${PKINDS.filter(k => kcnt(k[0])).map(k => `<button data-act="mapKF" data-k="${k[0]}" class="${st.kind === k[0] ? 'on' : ''}" style="--mk:${k[3]}">${k[1]} ${k[2]} ${kcnt(k[0])}</button>`).join('')}</div>
       <input id="map-q" type="search" class="map-q" placeholder="장소·일정 이름으로 찾기" value="${esc(st.q)}">
       <div id="kmap" class="kmap"><div class="empty" style="padding-top:40%">지도 불러오는 중…</div></div>
       <div id="map-st" class="hint" style="padding:6px 2px"></div>
@@ -5680,8 +5685,13 @@ function renderMap() {
     mapDraw(!st.focus);
     if (st.focus) mapFocus(st.focus);
     const n = await geoFill(keys, (i, t) => { const s = $('#map-st'); if (s) s.textContent = `위치 찾는 중… ${i}/${t}`; });
-    if (n && S.sheet === st) { mapDraw(!st.focus); if (st.focus) mapFocus(st.focus); }
+    if (n && S.sheet === st) { renderMap(); }
   }).catch(e => { const el = $('#kmap'); if (el) el.innerHTML = `<div class="empty" style="padding:30% 16px 0">${esc(e.message || String(e))}</div>`; });
+}
+function mapChips() {
+  const st = S.sheet; if (!st) return;
+  document.querySelectorAll('[data-act=mapF]').forEach(b => b.classList.toggle('on', st.src === b.dataset.k));
+  document.querySelectorAll('[data-act=mapKF]').forEach(b => b.classList.toggle('on', st.kind === b.dataset.k));
 }
 function mapFocus(p) {
   const st = S.sheet; if (!st || !st.map) return;
@@ -5697,12 +5707,12 @@ function mapDraw(fit) {
   let shown = 0;
   const miss = [], priv = [];
   Object.keys(all).forEach(p => {
-    const items = all[p].items.filter(i => st.f[i.kind]);
+    const items = all[p].items.filter(i => st.src === 'all' || i.kind === st.src);
     if (!items.length) return;
     if (q && p.toLowerCase().indexOf(q) < 0 && !items.some(i => i.title.toLowerCase().indexOf(q) >= 0)) return;
     if (isHiddenPlace(p)) { priv.push(p); return; }
     const pk = PK((pkOf(p) || {}).k || 'etc');
-    if (!st.kf[pk[0]]) return;
+    if (st.kind !== 'all' && st.kind !== pk[0]) return;
     const g = geoOf(p);
     if (g === 0) { miss.push(p); return; }
     if (!g) return;
@@ -5716,7 +5726,8 @@ function mapDraw(fit) {
     ov.setMap(st.map); st.ovs.push(ov); bounds.extend(pos); shown++;
   });
   const s = $('#map-st');
-  if (s) s.innerHTML = `장소 ${shown}곳`
+  if (s) s.innerHTML = (shown || st.src !== 'all' || st.kind !== 'all' || st.q ? `장소 ${shown}곳` : '아직 지도에 올릴 장소가 없어요')
+    + (!shown && (st.src !== 'all' || st.kind !== 'all' || st.q) ? ' · <button class="lnk" data-act="mapAll">조건 지우고 전체 보기</button>' : '')
     + (priv.length ? ` · <button class="lnk" data-act="mapPriv">🏠 개인공간 ${priv.length}</button>` : '')
     + (miss.length ? ` · <button class="lnk" data-act="mapMiss">위치 못 찾은 곳 ${miss.length}</button>` : '');
   st.miss = miss; st.priv = priv;
@@ -6794,12 +6805,13 @@ const ACT = {
   msgImg: d => openImg(d.f),
   msgTap: d => msgTap(d.id),
   map: () => openMap(),
-  mapF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.f[d.k] = !st.f[d.k]; document.querySelectorAll('.map-f button').forEach(b => b.classList.toggle('on', !!st.f[b.dataset.k])); mapDraw(true); },
+  mapF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.src = st.src === d.k ? 'all' : d.k; mapChips(); mapDraw(true); },
+  mapAll: () => { const st = S.sheet; if (!st || st.type !== 'map') return; st.src = 'all'; st.kind = 'all'; st.q = ''; const q = $('#map-q'); if (q) q.value = ''; mapChips(); mapDraw(true); },
   mapGo: d => mapGo(d),
   mapFix: d => mapFix(d.p),
   mapMiss: () => mapMiss(),
   mapKeyEdit: () => { S.sheet.keyEdit = true; renderMap(); },
-  mapKF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.kf[d.k] = !st.kf[d.k]; document.querySelectorAll('.map-kf button').forEach(b => b.classList.toggle('on', !!st.kf[b.dataset.k])); mapDraw(true); },
+  mapKF: d => { const st = S.sheet; if (!st || st.type !== 'map') return; st.kind = st.kind === d.k ? 'all' : d.k; mapChips(); mapDraw(true); },
   mapKind: d => kindFlow(d.p, mapRedraw),
   mapPriv: () => mapPriv(),
   placeOpen: d => openPlace(d.p),
