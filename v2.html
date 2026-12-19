@@ -5763,7 +5763,7 @@ function mapList() {
       return `<div class="ml-r${on ? ' on' : ''}" data-p="${esc(r.p)}"><button class="ml-t" data-act="mapRow" data-p="${esc(r.p)}"><span class="ml-n">${r.pk[1]} ${esc(r.p)}</span><span class="ml-s">${r.items.length}번${d ? ' · 최근 ' + esc(ko(d)) : ''}${g ? '' : ' · <em>위치 없음</em>'}</span></button>
       ${on ? `<div class="ml-x">${g && g[2] && g[2] !== r.p ? `<div class="hint" style="padding:0 0 4px">카카오: ${esc(g[2])}</div>` : ''}
         ${r.items.map(i => `<button class="map-it" data-act="mapGo" data-k="${i.kind}" data-id="${i.id}" data-d="${i.date || ''}">${MAP_KIND[i.kind][0]} ${esc(i.title)}${i.date ? ` <span>${esc(ko(i.date))}</span>` : ''}</button>`).join('')}
-        <div class="lbg-act" style="margin-top:8px;flex-wrap:wrap">${link ? `<a class="ghost" href="${esc(link)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}<button class="ghost" data-act="mapKind" data-p="${esc(r.p)}">종류 바꾸기</button>${(pkOf(r.p) || {}).k === 'private' ? '' : `<button class="ghost" data-act="mapFix" data-p="${esc(r.p)}">위치 ${g ? '바꾸기' : '찾기'}</button>`}</div></div>` : ''}</div>`;
+        <div class="lbg-act" style="margin-top:8px;flex-wrap:wrap">${link ? `<a class="ghost" href="${esc(link)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}${(pkOf(r.p) || {}).k === 'private' ? '' : `<a class="ghost" href="${esc(mapUrl(g && g[2] ? g[2] : r.p))}" target="_blank" rel="noopener">네이버 지도에서 보기</a>`}<button class="ghost" data-act="mapKind" data-p="${esc(r.p)}">종류 바꾸기</button>${(pkOf(r.p) || {}).k === 'private' ? '' : `<button class="ghost" data-act="mapFix" data-p="${esc(r.p)}">위치 ${g ? '바꾸기' : '찾기'}</button>`}</div></div>` : ''}</div>`;
     }).join('')}</div>`;
 }
 function mapRowScroll() {
