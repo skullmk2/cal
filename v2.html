@@ -199,6 +199,9 @@ input,textarea,select{font:inherit;color:inherit}
 .ml-s em{font-style:normal;color:var(--sun)}
 .ml-x{padding:0 12px 12px}
 .map-fl{font-size:12px;color:var(--sub);align-self:center;min-width:28px}
+.seg2{display:flex;gap:4px;flex-wrap:wrap}
+.seg2 button{padding:6px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--sub);background:var(--card)}
+.seg2 button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .pp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 2px}
 .pp > button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--sub)}
 .pp > button.pp-go{border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -751,12 +754,12 @@ const TABLES = {
   comments: ['id', 'eventId', 'user', 'text', 'createdAt', 'hearts', 'fileId', 'editedAt', 'parentId', 'replyTo', 'deletedAt'],
   photos:   ['id', 'fileId', 'date', 'eventId', 'caption', 'user', 'createdAt', 'deletedAt', 'hearts', 'takenAt'],
   annivs:   ['id', 'title', 'date', 'mode', 'createdBy', 'createdAt'],
-  labels:   ['id', 'name', 'emoji', 'color', 'sort'],
+  labels:   ['id', 'name', 'emoji', 'color', 'sort', 'list'], // list: 이 라벨 일정을 넣을 리스트 (media/wish)
   wishes:   ['id', 'title', 'place', 'memo', 'label', 'eventId', 'createdBy', 'createdAt', 'cat', 'doneAt', 'doneBy'], // 같이 하자
   wcats:    ['id', 'name', 'emoji', 'sort'], // 같이 하자 분류
   checks:   ['id', 'eventId', 'text', 'done', 'doneBy', 'createdBy', 'createdAt'],
   activity: ['id', 'type', 'user', 'targetId', 'date', 'text', 'createdAt'], // 새 소식 목록
-  media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link'], // 감상 기록
+  media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link', 'eventId'], // 감상 기록
   msgs:     ['id', 'user', 'text', 'fileId', 'createdAt', 'readAt'], // 쪽지 (새 버전은 Firestore chat 컬렉션에 하나씩. 시트에는 백업만)
   chatmeta: ['id', 'last', 'read', 'unread'], // 쪽지 사람별: 마지막으로 보낸 때, 어디까지 읽었는지, 안 읽은 수 (연도별 보낸 수 y2026 등)
 };
@@ -1031,6 +1034,7 @@ function sharedData_() {
 const SAVE_APIS = {
   api_saveGeo: api_saveGeo,
   api_savePlaces: api_savePlaces,
+  api_eventToList: api_eventToList,
   api_setKakaoKey: api_setKakaoKey,
   api_addCheck: api_addCheck,
   api_addComment: api_addComment,
@@ -1589,7 +1593,7 @@ function api_saveLabel(auth, l) {
   auth_(auth);
   const name = clean_(l.name, 20);
   if (!name) throw new Error('라벨 이름을 입력해 주세요');
-  const row = { name, emoji: clean_(l.emoji, 8), color: RE_COLOR.test(l.color || '') ? l.color : '#8B8B92' };
+  const row = { name, emoji: clean_(l.emoji, 8), color: RE_COLOR.test(l.color || '') ? l.color : '#8B8B92', list: ['media', 'wish'].indexOf(l.list) >= 0 ? l.list : '' };
   return write_(() => {
     if (l.id) {
       const cur = read_('labels').find(x => x.id === l.id);
@@ -1701,6 +1705,30 @@ function api_setWishDone(auth, w) {
 function api_deleteWish(auth, id) {
   auth_(auth);
   return write_(() => { remove_('wishes', r => r.id === id); removeComments_(r => r.eventId === 'w:' + id); return true; });
+}
+
+// 일정을 같이 보자(media) / 같이 하자(wish)에 넣기. 이미 연결된 항목이 있으면 새로 만들지 않음
+function api_eventToList(auth, q) {
+  const me = auth_(auth);
+  const ev = read_('events').find(e => e.id === q.eventId);
+  if (!ev) throw new Error('일정을 찾을 수 없어요');
+  if (q.list === 'media') {
+    const cur = read_('media').find(m => m.eventId === ev.id);
+    if (cur) return { list: 'media', id: cur.id };
+    const st = ['want', 'doing', 'done'].indexOf(q.status) >= 0 ? q.status : 'done';
+    const saved = api_saveMedia(auth, { kind: q.kind, title: ev.title, status: st, date: st === 'doing' ? '' : ev.start, time: st === 'want' && ev.allDay !== '1' ? ev.startTime : '', who: ev.owner, place: ev.place });
+    write_(() => update_('media', saved.id, Object.assign({}, read_('media').find(m => m.id === saved.id) || saved, { eventId: ev.id })));
+    return { list: 'media', id: saved.id };
+  }
+  if (q.list === 'wish') {
+    const cur = read_('wishes').find(w => w.eventId === ev.id);
+    if (cur) return { list: 'wish', id: cur.id };
+    const saved = api_saveWish(auth, { title: ev.title, place: ev.place, label: ev.label, cat: q.cat || 'place' });
+    write_(() => update_('wishes', saved.id, Object.assign({}, read_('wishes').find(w => w.id === saved.id) || saved, { eventId: ev.id })));
+    if (q.status === 'done') api_setWishDone(auth, { id: saved.id, done: true });
+    return { list: 'wish', id: saved.id };
+  }
+  throw new Error('리스트를 골라 주세요');
 }
 
 /* ---------- 감상 기록 (영화·드라마·책·공연) ---------- */
@@ -2990,7 +3018,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_eventToList: api_eventToList, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -3357,7 +3385,7 @@ function applyTheme(t) {
 }
 applyTheme(store.get('theme'));
 
-const SAVE_FNS = new Set(['api_saveGeo', 'api_savePlaces', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
+const SAVE_FNS = new Set(['api_saveGeo', 'api_savePlaces', 'api_eventToList', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
 function run(fn, ...args) {
   if (!SAVE_FNS.has(fn) || !S.auth) return runRaw(fn, ...args);
   return runRaw('api_do', S.auth, fn, args).then(r => { S.preAll = { d: r.all, t: Date.now() }; return r.result; });
@@ -4004,6 +4032,7 @@ function renderEventSheet(keep) {
       ${lb ? `<div class="meta"><span>라벨</span><span style="color:${lb.color};font-weight:600">${esc(lb.emoji + ' ' + lb.name)}</span></div>` : ''}
       ${ev.place ? `<div class="meta"><span>장소</span><button class="place" data-act="placeOpen" data-p="${esc(ev.place)}">${ev.nomap !== '1' && pkOf(ev.place) ? PK(pkOf(ev.place).k)[1] : '📍'} ${esc(ev.place)} ›</button></div>` : ''}
       ${ev.remind ? `<div class="meta"><span>알림</span><span>⏰ ${esc(remindTxt(ev))}</span></div>` : ''}
+      ${(lk => lk ? `<div class="meta"><span>리스트</span><button class="place" data-act="evList" data-l="${lk.list}" data-id="${lk.id}">${lk.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}에 있어요 ›</button></div>` : '')(evListLink(ev.id))}
       ${ev.memo ? `<div class="memo">${esc(ev.memo)}</div>` : ''}
       <div class="h4">체크리스트 ${cks.length ? nd + '/' + cks.length : ''}</div>
       ${cks.map(c => `<div class="ck ${c.done === '1' ? 'on' : ''}">
@@ -4230,6 +4259,7 @@ function openForm(id, date, pre) {
         <label><span class="k">D-day</span><span class="hint" style="padding:0">위쪽에 남은 날 표시</span><span class="switch"><input id="f-dday" type="checkbox" ${f.dday ? 'checked' : ''}><span></span></span></label>
         <div class="fl"><span class="k">미리 알림</span><select id="f-remind">${remindOpts(f.allDay, f.remind || '')}</select></div>
         <label><span class="k">지도</span><span class="hint" style="padding:0">🗺️ 우리가 간 곳에 표시</span><span class="switch"><input id="f-map" type="checkbox" ${f.nomap ? '' : 'checked'}><span></span></span></label>
+        ${listRow(f)}
       </div>
       <div class="f">
         <div class="fl"><span class="k">반복</span><select id="f-repeat">${Object.keys(REPEAT).map(k => `<option value="${k}" ${f.repeat === k ? 'selected' : ''}>${REPEAT[k]}</option>`).join('')}</select></div>
@@ -4272,6 +4302,8 @@ async function saveEvent() {
   if (!ev.allDay && ev.start === ev.end && ev.startTime && ev.endTime && ev.endTime < ev.startTime) return toast('종료 시간이 시작보다 빨라요');
   if (ev.repeat !== 'none' && ev.until && ev.until < ev.start) return toast('반복 끝 날짜가 시작보다 빨라요');
   const orig = f.id ? S.data.events.find(e => e.id === f.id) : null;
+  let listCh = null;
+  if (f.list && !evListLink(f.id)) { listCh = await askListChoice(f.list, ev); if (!listCh) return; }
   let payload = ev;
   if (orig && orig.repeat !== 'none') {
     const scope = await choose('반복 일정 수정', [
@@ -4284,7 +4316,7 @@ async function saveEvent() {
       payload = Object.assign({}, ev, { start: ns, end: addDays(ns, diffDays(ev.start, ev.end)), exdates });
     }
   }
-  if (payload.scope !== 'one') return saveEventFast(payload, orig, f);
+  if (payload.scope !== 'one') return saveEventFast(payload, orig, f, listCh);
   toast('저장 중…', 0);
   try {
     const saved = await run('api_saveEvent', S.auth, payload);
@@ -4296,6 +4328,7 @@ async function saveEvent() {
     if (files.length) await uploadFiles(files, { date: ev.start, eventId: saved.id, noReload: true });
     await reload(true);
     toast(files.length ? `저장했어요 (사진 ${files.length}장)` : '저장했어요');
+    await eventToList(saved.id, listCh);
   } catch (e) { fail(e); }
 }
 
@@ -4309,7 +4342,7 @@ function evLocal(ev, base, id) {
     createdBy: base ? base.createdBy : S.auth.user, createdAt: base ? base.createdAt : now, updatedAt: now, deletedAt: '', _pend: true,
   });
 }
-async function saveEventFast(payload, orig, f) {
+async function saveEventFast(payload, orig, f, listCh) {
   const id = payload.id || tmpId(), local = evLocal(payload, orig, id);
   const back = S.sheet.back, files = f.newPhotos.map(x => x.file);
   S.sheet = null; S.pending = false;
@@ -4322,6 +4355,7 @@ async function saveEventFast(payload, orig, f) {
     ok: files.length ? '' : '저장했어요',
   });
   if (res.ok && files.length) await uploadFiles(files, { date: payload.start, eventId: res.r.id });
+  if (res.ok && res.r) await eventToList(res.r.id, listCh);
 }
 function fileB64(file) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
@@ -5148,6 +5182,10 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
+  { id: '2026-12-21', date: '2026-12-21', title: '일정을 리스트에도 넣기', secs: [
+    ['📋 리스트에 넣기', ['일정 만들 때 "리스트"에서 🎬 같이 보자 / ✨ 같이 하자를 고르면, 저장할 때 종류와 상태를 물어보고 리스트에도 넣어요', '라벨 관리에서 라벨마다 리스트를 정해 두면 그 라벨을 고를 때 자동으로 선택돼요 (예: 영화 라벨 → 같이 보자)', '리스트에 넣은 일정은 상세 화면에서 "같이 보자에 있어요 ›"로 바로 갈 수 있어요']],
+    ['🗺️ 지도', ['지도 아래에 장소 목록이 생겼어요 (많이 간 순·최근 순)', '장소 목록에서 네이버 지도로도 열 수 있어요']],
+  ] },
   { id: '2026-12-18', date: '2026-12-18', title: '장소 고르기 · 개인공간 · 쪽지 개선', secs: [
     ['📍 장소 고르기', ['일정·같이 하자·감상의 장소 칸 아래 "📍 지도에서 찾기"를 누르면 카카오 검색 결과에서 골라 넣어요', '고른 장소는 카페·맛집·문화·나들이·쇼핑 등 종류가 자동으로 붙고, 지도에서 종류별로 볼 수 있어요']],
     ['🏠 개인공간', ['집처럼 개인적인 곳은 "🏠 개인공간"으로 정하면 카카오에 검색도 안 하고 지도에도 안 나와요', '원하면 주소를 직접 넣어서 지도에 보이게 할 수도 있어요', '일정마다 "지도에 표시"를 끌 수도 있어요']],
@@ -5960,6 +5998,46 @@ async function saveWcat() {
   try { await run('api_saveWcat', S.auth, c); S.pending = false; await reload(true); openWcats(); toast('저장했어요'); }
   catch (e) { fail(e); }
 }
+const LIST_OPTS = [['', '안 넣기'], ['media', '🎬 같이 보자'], ['wish', '✨ 같이 하자']];
+function evListLink(id) {
+  if (!id || !S.data) return null;
+  const m = (S.data.media || []).find(x => x.eventId === id); if (m) return { list: 'media', id: m.id };
+  const w = (S.data.wishes || []).find(x => x.eventId === id); if (w) return { list: 'wish', id: w.id };
+  return null;
+}
+function listRow(f) {
+  const link = evListLink(f.id);
+  if (link) return `<div class="fl"><span class="k">리스트</span><span class="hint" style="padding:0">${link.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}에 있어요</span></div>`;
+  return `<div class="fl"><span class="k">리스트</span><div class="seg2" id="f-list">${LIST_OPTS.map(o => `<button data-act="fList" data-v="${o[0]}" class="${(f.list || '') === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div></div>`;
+}
+async function askListChoice(list, ev) {
+  const past = ev.start <= todayStr();
+  if (list === 'media') {
+    const kind = await choose('🎬 같이 보자 · 종류', MKINDS.map(k => ({ label: `${k[1]} ${k[2]}`, value: k[0] })).concat([{ label: '안 넣을래요 (일정만 저장)', value: '-' }]));
+    if (!kind) return null;
+    if (kind === '-') return { skip: true };
+    const sts = past ? [['done', '본 것'], ['doing', '보는 중'], ['want', '볼 것']] : [['want', '볼 것'], ['doing', '보는 중'], ['done', '본 것']];
+    const st = await choose('🎬 같이 보자 · 상태', sts.map(x => ({ label: x[1], value: x[0] })));
+    if (!st) return null;
+    return { list: 'media', kind, status: st };
+  }
+  const cats = (S.data.wcats || []).map(c => ({ label: `${c.emoji} ${c.name}`, value: c.id }));
+  const cat = cats.length > 1 ? await choose('✨ 같이 하자 · 분류', cats.concat([{ label: '안 넣을래요 (일정만 저장)', value: '-' }])) : (cats[0] ? cats[0].value : 'place');
+  if (!cat) return null;
+  if (cat === '-') return { skip: true };
+  const sts = past ? [['done', '했어요'], ['want', '하고 싶어요']] : [['want', '하고 싶어요 (그날 지나면 자동으로 했어요)'], ['done', '했어요']];
+  const st = await choose('✨ 같이 하자 · 상태', sts.map(x => ({ label: x[1], value: x[0] })));
+  if (!st) return null;
+  return { list: 'wish', cat, status: st };
+}
+async function eventToList(eventId, ch) {
+  if (!ch || ch.skip || !eventId || String(eventId).indexOf('tmp') === 0) return;
+  try {
+    await run('api_eventToList', S.auth, Object.assign({ eventId }, ch));
+    await reload(true);
+    toast(ch.list === 'media' ? '🎬 같이 보자에도 넣었어요' : '✨ 같이 하자에도 넣었어요');
+  } catch (e) { fail(e); }
+}
 function openLabels() {
   S.sheet = { type: 'labels' };
   setSheet(`
@@ -5981,13 +6059,15 @@ function openLabelForm(id) {
         <label><span class="k">이모지</span><input id="l-emoji" type="text" value="${esc(l.emoji)}" maxlength="8" placeholder="예: 🏃 (선택)"></label>
         <div class="fl"><span class="k">색깔</span><div class="palette">${PALETTE.map(c =>
           `<button data-act="lColor" data-c="${c}" class="${l.color === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div></div>
+        <div class="fl"><span class="k">리스트</span><select id="l-list">${LIST_OPTS.map(o => `<option value="${o[0]}" ${(l.list || '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
       </div>
+      <div class="hint" style="padding:6px 4px">리스트를 정해 두면, 이 라벨로 일정을 만들 때 그 리스트에도 넣을지 물어봐요.</div>
       ${id ? '<button class="danger" data-act="delLabel">라벨 삭제</button>' : ''}
     </div>`);
 }
 async function saveLabel() {
   const f = S.sheet.form;
-  const l = { id: f.id || '', name: $('#l-name').value.trim(), emoji: $('#l-emoji').value.trim(), color: f.color };
+  const l = { id: f.id || '', name: $('#l-name').value.trim(), emoji: $('#l-emoji').value.trim(), color: f.color, list: $('#l-list').value };
   if (!l.name) return toast('이름을 입력해 주세요');
   toast('저장 중…', 0);
   try { await run('api_saveLabel', S.auth, l); S.pending = false; await reload(true); openLabels(); toast('저장했어요'); }
@@ -6658,7 +6738,11 @@ const ACT = {
     p.then(files => { if (files.length) openUpReview(files, { mode: 'tab', base: date }); });
   },
   pFilter: d => { S.photoFilter = d.id; render(); },
-  lbl: (d, el) => { S.sheet.form.label = d.id; el.closest('.lbls').innerHTML = lblChips(d.id); },
+  lbl: (d, el) => {
+    const f = S.sheet.form; f.label = d.id; el.closest('.lbls').innerHTML = lblChips(d.id);
+    const l = labelOf(d.id); if (l && l.list && !f.listTouched && !evListLink(f.id)) { f.list = l.list; document.querySelectorAll('#f-list button').forEach(b => b.classList.toggle('on', b.dataset.v === f.list)); }
+  },
+  fList: d => { const f = S.sheet.form; f.list = d.v; f.listTouched = true; document.querySelectorAll('#f-list button').forEach(b => b.classList.toggle('on', b.dataset.v === f.list)); },
   fPhotoAdd: () => {
     const form = S.sheet && S.sheet.form;
     pickFiles().then(files => {
@@ -6843,6 +6927,7 @@ const ACT = {
   mapRow: d => { const st = S.sheet; if (!st || st.type !== 'map') return; if (st.sel === d.p) { st.sel = ''; mapDraw(false); return; } mapFocus(d.p); },
   mapPriv: () => mapPriv(),
   placeOpen: d => openPlace(d.p),
+  evList: d => { closeSheet(); if (d.l === 'media') openMedia(d.id); else openWish(d.id); },
   ppFind: d => ppFind(d.i),
   ppPick: d => ppPick(d.i, +d.n),
   ppCancel: d => { const i = $('#' + d.i); if (i && i.ppDraw) i.ppDraw(); },
