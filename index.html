@@ -758,7 +758,7 @@ const TABLES = {
   photos:   ['id', 'fileId', 'date', 'eventId', 'caption', 'user', 'createdAt', 'deletedAt', 'hearts', 'takenAt'],
   annivs:   ['id', 'title', 'date', 'mode', 'createdBy', 'createdAt'],
   labels:   ['id', 'name', 'emoji', 'color', 'sort', 'list'], // list: 이 라벨 일정을 넣을 리스트 (media/wish)
-  wishes:   ['id', 'title', 'place', 'memo', 'label', 'eventId', 'createdBy', 'createdAt', 'cat', 'doneAt', 'doneBy'], // 같이 하자
+  wishes:   ['id', 'title', 'place', 'memo', 'label', 'eventId', 'createdBy', 'createdAt', 'cat', 'doneAt', 'doneBy', 'noauto'], // 같이 하자 (noauto: 연결된 일정 날짜가 지나도 자동으로 완료 안 함)
   wcats:    ['id', 'name', 'emoji', 'sort'], // 같이 하자 분류
   checks:   ['id', 'eventId', 'text', 'done', 'doneBy', 'createdBy', 'createdAt'],
   activity: ['id', 'type', 'user', 'targetId', 'date', 'text', 'createdAt'], // 새 소식 목록
@@ -1727,7 +1727,7 @@ function api_eventToList(auth, q) {
     const cur = read_('wishes').find(w => w.eventId === ev.id);
     if (cur) return { list: 'wish', id: cur.id };
     const saved = api_saveWish(auth, { title: ev.title, place: ev.place, label: ev.label, cat: q.cat || 'place' });
-    write_(() => update_('wishes', saved.id, Object.assign({}, read_('wishes').find(w => w.id === saved.id) || saved, { eventId: ev.id })));
+    write_(() => update_('wishes', saved.id, Object.assign({}, read_('wishes').find(w => w.id === saved.id) || saved, { eventId: ev.id, noauto: q.status === 'keep' ? '1' : '' })));
     if (q.status === 'done') api_setWishDone(auth, { id: saved.id, done: true });
     return { list: 'wish', id: saved.id };
   }
@@ -6028,7 +6028,7 @@ async function askListChoice(list, ev) {
   const cat = cats.length > 1 ? await choose('✨ 같이 하자 · 분류', cats.concat([{ label: '안 넣을래요 (일정만 저장)', value: '-' }])) : (cats[0] ? cats[0].value : 'place');
   if (!cat) return null;
   if (cat === '-') return { skip: true };
-  const sts = past ? [['done', '했어요'], ['want', '하고 싶어요']] : [['want', '하고 싶어요 (그날 지나면 자동으로 했어요)'], ['done', '했어요']];
+  const sts = past ? [['done', '했어요'], ['keep', '하고 싶어요']] : [['want', '하고 싶어요 (그날 지나면 자동으로 했어요)'], ['keep', '하고 싶어요 (했어요는 직접 표시)'], ['done', '했어요']];
   const st = await choose('✨ 같이 하자 · 상태', sts.map(x => ({ label: x[1], value: x[0] })));
   if (!st) return null;
   return { list: 'wish', cat, status: st };
@@ -6080,8 +6080,8 @@ async function saveLabel() {
 const WC_HINT = { place: '예: 강릉 바다 보러 가기', food: '예: 성수 소금빵', do: '예: 같이 도자기 만들기', buy: '예: 커플 잠옷', memo: '예: 여행 준비물' };
 const wcatOf = id => S.data.wcats.find(c => c.id === (id || 'place')) || S.data.wcats[0] || { id: '', name: '기타', emoji: '📌' };
 const wishEv = w => w.eventId ? S.data.events.find(e => e.id === w.eventId) : null;
-const wishDone = w => { const ev = wishEv(w); return !!w.doneAt || !!(ev && ev.start < todayStr()); };
-const wishDoneDate = w => w.doneAt ? fmt(new Date(w.doneAt)) : (wishEv(w) ? wishEv(w).start : '');
+const wishDone = w => { const ev = wishEv(w); return !!w.doneAt || !!(ev && w.noauto !== '1' && ev.start < todayStr()); };
+const wishDoneDate = w => w.doneAt ? fmt(new Date(w.doneAt)) : (wishEv(w) && w.noauto !== '1' ? wishEv(w).start : '');
 function wishView() {
   const seg = `<div class="ltab"><div class="seg" style="display:inline-flex">
     <button data-act="listTab" data-v="all" class="${S.listTab === 'all' ? 'on' : ''}">전체</button>
