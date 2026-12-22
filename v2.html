@@ -77,6 +77,11 @@ input,textarea,select{font:inherit;color:inherit}
 .chip.an{color:var(--accent);font-weight:600;padding:0 2px}
 .more{font-size:10px;color:var(--sub);padding-left:3px}
 .cam{position:absolute;top:4px;right:3px;width:6px;height:6px;border-radius:50%;background:#F2A541}
+.cell .wx{position:absolute;top:3px;left:2px;font-size:10px;font-style:normal;line-height:1;opacity:.9}
+.wxd{margin-left:8px;font-size:12px;color:var(--sub);font-weight:400}
+.msg.hit .msg-bb{box-shadow:0 0 0 3px #F2A54199}
+.msg-ar{display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin:6px 0}
+.msg-ar button{color:var(--accent);font-weight:600;font-size:13px}
 
 /* 선택한 날 */
 .day{margin:12px 8px 0;background:var(--card);border-radius:var(--radius);padding:14px 14px 10px}
@@ -1038,6 +1043,7 @@ const SAVE_APIS = {
   api_saveGeo: api_saveGeo,
   api_savePlaces: api_savePlaces,
   api_eventToList: api_eventToList,
+  api_attachPhotos: api_attachPhotos,
   api_setKakaoKey: api_setKakaoKey,
   api_addCheck: api_addCheck,
   api_addComment: api_addComment,
@@ -1450,6 +1456,19 @@ function api_updatePhoto(auth, p) {
     const merged = Object.assign({}, cur, { caption: clean_(p.caption, 300) });
     update_('photos', p.id, merged);
     return merged;
+  });
+}
+
+// 같은 날 올린 사진들을 일정에 붙이기
+function api_attachPhotos(auth, p) {
+  auth_(auth);
+  const ev = read_('events').find(e => e.id === p.eventId);
+  if (!ev) throw new Error('일정을 찾을 수 없어요');
+  const ids = (p.ids || []).slice(0, 300);
+  return write_(() => {
+    let n = 0;
+    read_('photos').forEach(x => { if (ids.indexOf(x.id) >= 0 && !x.deletedAt) { update_('photos', x.id, Object.assign({}, x, { eventId: ev.id })); n++; } });
+    return n;
   });
 }
 
@@ -3021,7 +3040,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_eventToList: api_eventToList, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_attachPhotos: api_attachPhotos, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_eventToList: api_eventToList, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -3277,16 +3296,55 @@ var V2 = (function () {
     rebuild(); V2DB.ver++;
     return doc.set({ rows: w }, { merge: true });
   }
+  let chDbP = null;
+  const chMem = { m: {}, meta: {} };
+  function chDb() {
+    if (chDbP) return chDbP;
+    chDbP = new Promise(res => {
+      try {
+        const r = indexedDB.open('calchat', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('m', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return chDbP;
+  }
+  function chTx(store, mode, fn) {
+    return chDb().then(d => d ? new Promise((res, rej) => {
+      const tx = d.transaction(store, mode), st = tx.objectStore(store);
+      let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; };
+      tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error);
+    }) : null);
+  }
+  async function chLocalPut(list) {
+    const d = await chDb();
+    if (!d) { list.forEach(x => { chMem.m[x.id] = Object.assign({}, chMem.m[x.id] || {}, x); }); return; }
+    const old = {};
+    await chTx('m', 'readonly', st => { list.forEach(x => { const r = st.get(x.id); r.onsuccess = () => { if (r.result) old[x.id] = r.result; }; }); return null; });
+    await chTx('m', 'readwrite', st => { list.forEach(x => st.put(Object.assign({}, old[x.id] || {}, x))); return null; });
+  }
+  async function chLocalAll() {
+    const d = await chDb();
+    if (!d) return Object.values(chMem.m);
+    return (await chTx('m', 'readonly', st => st.getAll())) || [];
+  }
+  async function chLocalMeta(v) {
+    const d = await chDb();
+    if (!d) { if (v) chMem.meta = v; return Object.assign({}, chMem.meta); }
+    if (v) { await chTx('meta', 'readwrite', st => st.put(v, 'sync')); return v; }
+    return (await chTx('meta', 'readonly', st => st.get('sync'))) || {};
+  }
   function chEmit() { if (CH.cb) CH.cb(CH.list.slice().sort((a, b) => a.ts - b.ts), CH.more); }
   const chat = {
     unread() { return S.auth ? (+chMeta(S.auth.user).unread || 0) : 0; },
     otherRead() { return Math.min(...chOther().map(u => +chMeta(u).read || 0)); },
     open(cb) {
-      chat.close(); CH.cb = cb; CH.list = []; CH.more = true;
+      chat.close(); CH.cb = cb; CH.list = []; CH.more = true; CH.oldest = undefined;
       CH.sub = db.collection('chat').orderBy('ts', 'desc').limit(CH.lim).onSnapshot(snap => {
         const keep = CH.list.filter(m => m.old);
-        const now = []; snap.forEach(d => now.push(d.data()));
-        if (now.length < CH.lim) CH.more = false;
+        const now = []; let raw = 0; snap.forEach(d => { raw++; const x = d.data(); if (!x.deleted) now.push(x); });
+        if (raw < CH.lim) CH.more = false;
         const ids = new Set(now.map(m => m.id));
         CH.list = keep.filter(m => !ids.has(m.id)).concat(now);
         chEmit();
@@ -3295,10 +3353,11 @@ var V2 = (function () {
     close() { if (CH.sub) { CH.sub(); CH.sub = null; } CH.cb = null; },
     async more() {
       if (!CH.more || !CH.list.length) return;
-      const oldest = Math.min(...CH.list.map(m => m.ts));
+      const oldest = Math.min(CH.oldest || Infinity, ...CH.list.map(m => m.ts));
       const snap = await db.collection('chat').orderBy('ts', 'desc').startAfter(oldest).limit(50).get();
-      const got = []; snap.forEach(d => got.push(Object.assign(d.data(), { old: true })));
-      if (got.length < 50) CH.more = false;
+      const got = []; let raw = 0, oldest2 = oldest; snap.forEach(d => { raw++; const x = d.data(); oldest2 = Math.min(oldest2, +x.ts || oldest2); if (!x.deleted) got.push(Object.assign(x, { old: true })); });
+      if (raw < 50) CH.more = false;
+      CH.oldest = oldest2;
       const ids = new Set(CH.list.map(m => m.id));
       CH.list = CH.list.concat(got.filter(m => !ids.has(m.id)));
       chEmit();
@@ -3309,7 +3368,7 @@ var V2 = (function () {
       if (photo) fileId = await remote('file', { data: photo, mime: 'image/jpeg', name: 'msg' });
       const ts = Date.now(), me = S.auth.user;
       const id = ts.toString(36) + Math.random().toString(36).slice(2, 7);
-      const m = { id, user: me, text: text || '', fileId, ts, createdAt: new Date(ts).toISOString() };
+      const m = { id, user: me, text: text || '', fileId, ts, u: ts, createdAt: new Date(ts).toISOString() };
       await db.collection('chat').doc(id).set(m);
       const rows = { [me]: { last: ts, read: ts, unread: 0, ['y' + new Date(ts).getFullYear()]: { inc: 1 } } };
       chOther().forEach(u => { rows[u] = { unread: { inc: 1 } }; });
@@ -3319,7 +3378,8 @@ var V2 = (function () {
       return m;
     },
     async del(m) {
-      await db.collection('chat').doc(m.id).delete();
+      await db.collection('chat').doc(m.id).set({ deleted: true, text: '', fileId: '', u: Date.now() }, { merge: true });
+      chLocalPut([{ id: m.id, deleted: true }]).catch(() => {});
       CH.list = CH.list.filter(x => x.id !== m.id); chEmit();
       if (m.fileId) remote('trash', { ids: [m.fileId], v: true }).catch(() => {});
     },
@@ -3329,6 +3389,49 @@ var V2 = (function () {
       if (!(+me.unread) && (+me.read || 0) >= last) return false;
       chMetaSet({ [S.auth.user]: { unread: 0, read: Math.max(Date.now(), last) } }).catch(() => {});
       return true;
+    },
+    async sync(onStep) {
+      await ensureAuth(S.auth);
+      const meta = await chLocalMeta();
+      const col = db.collection('chat'), PAGE = 1000, CAP = 5000;
+      let got = 0;
+      const pull = async (field, from) => {
+        let after = from || 0;
+        for (;;) {
+          const snap = await col.orderBy(field).startAfter(after).limit(PAGE).get();
+          const list = []; snap.forEach(d => list.push(d.data()));
+          if (list.length) {
+            await chLocalPut(list);
+            list.forEach(x => { meta.ts = Math.max(meta.ts || 0, +x.ts || 0); meta.u = Math.max(meta.u || 0, +x.u || 0); });
+            after = +list[list.length - 1][field] || after;
+          }
+          got += list.length;
+          if (onStep) onStep(got);
+          if (list.length < PAGE || got >= CAP) return list.length < PAGE;
+        }
+      };
+      if (!meta.full) {
+        const start = Date.now();
+        const done = await pull('ts', meta.ts);
+        if (done) { meta.full = true; meta.u = Math.max(meta.u || 0, start - 60000); }
+      } else {
+        const u0 = meta.u || 0;
+        await pull('ts', meta.ts);
+        if (got < CAP) await pull('u', u0);
+      }
+      await chLocalMeta(meta);
+      return { got, full: !!meta.full };
+    },
+    async search(q) {
+      const lq = String(q || '').toLowerCase(); if (!lq) return [];
+      const all = await chLocalAll();
+      return all.filter(m => !m.deleted && m.text && m.text.toLowerCase().indexOf(lq) >= 0).sort((a, b) => b.ts - a.ts);
+    },
+    async around(id, n) {
+      const all = (await chLocalAll()).filter(m => !m.deleted && m.ts).sort((a, b) => a.ts - b.ts);
+      const i = all.findIndex(m => m.id === id);
+      if (i < 0) return null;
+      return all.slice(Math.max(0, i - (n || 40)), i + (n || 40) + 1);
     },
     yearCount(y) { return (V2DB.t.chatmeta || []).reduce((n, r) => n + (+r['y' + y] || 0), 0); },
     async migrate() {
@@ -3388,7 +3491,7 @@ function applyTheme(t) {
 }
 applyTheme(store.get('theme'));
 
-const SAVE_FNS = new Set(['api_saveGeo', 'api_savePlaces', 'api_eventToList', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
+const SAVE_FNS = new Set(['api_saveGeo', 'api_savePlaces', 'api_eventToList', 'api_attachPhotos', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
 function run(fn, ...args) {
   if (!SAVE_FNS.has(fn) || !S.auth) return runRaw(fn, ...args);
   return runRaw('api_do', S.auth, fn, args).then(r => { S.preAll = { d: r.all, t: Date.now() }; return r.result; });
@@ -3730,7 +3833,7 @@ function calView() {
       .concat(mediaOn(d).map(m => `<div class="chip md ${m.status === 'want' ? 'plan' : ''}">${esc(kindOf(m.kind)[1] + ' ' + m.title)}</div>`));
     const show = items.slice(0, 3).join('') + (items.length > 3 ? `<div class="more">+${items.length - 3}</div>` : '');
     cells += `<div class="cell ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''} ${h && h.off ? 'hol' : ''} ${inM ? '' : 'out'} ${d === t ? 'today' : ''} ${d === S.sel ? 'sel' : ''}" data-act="day" data-date="${d}">
-      <div class="n">${+d.slice(8)}</div>${ph ? '<i class="cam"></i>' : ''}${show}</div>`;
+      <div class="n">${+d.slice(8)}</div>${ph ? '<i class="cam"></i>' : ''}${wxCell(d)}${show}</div>`;
   }
   return `${memoryCard()}<div class="cal"><div class="dow">${DOW.map(x => `<div>${x}</div>`).join('')}</div><div class="grid">${cells}</div></div>${dayPanel(S.sel)}${recentComments()}`;
 }
@@ -3822,7 +3925,7 @@ function dayPanel(d) {
   const an = annivLabels(d), evs = eventsOn(d), ph = S.idx.phByDate[d] || [], h = hol(d);
   const rows = (h ? [holRow(h)] : []).concat(an.map(annRow)).concat(evs.map(ev => evRow(ev, d))).concat(mediaOn(d).map(mediaRow)).join('');
   return `<section class="day">
-    <div class="day-h"><b>${ko(d)}</b>${d === todayStr() ? '<span class="pill" style="padding:2px 8px;font-size:11px">오늘</span>' : ''}
+    <div class="day-h"><b>${ko(d)}</b>${d === todayStr() ? '<span class="pill" style="padding:2px 8px;font-size:11px">오늘</span>' : ''}${wxDayTxt(d)}
       <span class="sp"></span><button class="ghost" data-act="addPhotoDay">+ 사진</button></div>
     ${rows || '<div class="empty">일정이 없어요</div>'}
     ${ph.length ? `<div class="strip">${ph.map(p => thumb(p, 'date:' + d)).join('')}</div>` : ''}
@@ -4013,6 +4116,17 @@ function closeSheet() {
 }
 
 function openEvent(id, date) { if (isTmp(id)) return toast('저장하는 중이에요. 잠깐만요'); S.cmPhoto = null; S.sheet = { type: 'event', id, date }; renderEventSheet(); }
+function dayPhList(ev, s, e) {
+  const out = [];
+  for (let d = s; d <= e; d = addDays(d, 1)) (S.idx.phByDate[d] || []).forEach(p => { if (!p.eventId && !p.deletedAt) out.push(p); });
+  return out;
+}
+function dayPhHtml(ev, s, e) {
+  const l = dayPhList(ev, s, e); if (!l.length) return '';
+  return `<div class="h4" style="margin-top:14px">📷 그날 사진 ${l.length}장<button class="ghost" data-act="attachDayPh" data-s="${s}" data-e="${e}">이 일정에 붙이기</button></div>
+    <div class="hint" style="padding:0 0 6px">같은 날 사진 탭에서 올린 사진이에요</div>
+    <div class="ph-grid" style="padding:0">${l.map(p => thumb(p, 'date:' + p.date)).join('')}</div>`;
+}
 function renderEventSheet(keep) {
   const ev = S.data.events.find(e => e.id === S.sheet.id); if (!ev) return closeSheet();
   const keepTxt = keep && $('#cmt') ? $('#cmt').value : '';
@@ -4035,6 +4149,7 @@ function renderEventSheet(keep) {
       ${lb ? `<div class="meta"><span>라벨</span><span style="color:${lb.color};font-weight:600">${esc(lb.emoji + ' ' + lb.name)}</span></div>` : ''}
       ${ev.place ? `<div class="meta"><span>장소</span><button class="place" data-act="placeOpen" data-p="${esc(ev.place)}">${ev.nomap !== '1' && pkOf(ev.place) ? PK(pkOf(ev.place).k)[1] : '📍'} ${esc(ev.place)} ›</button></div>` : ''}
       ${ev.remind ? `<div class="meta"><span>알림</span><span>⏰ ${esc(remindTxt(ev))}</span></div>` : ''}
+      ${wxEvent(ev, s)}
       ${(lk => lk ? `<div class="meta"><span>리스트</span><button class="place" data-act="evList" data-l="${lk.list}" data-id="${lk.id}">${lk.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}에 있어요 ›</button></div>` : '')(evListLink(ev.id))}
       ${ev.memo ? `<div class="memo">${esc(ev.memo)}</div>` : ''}
       <div class="h4">체크리스트 ${cks.length ? nd + '/' + cks.length : ''}</div>
@@ -4046,6 +4161,7 @@ function renderEventSheet(keep) {
       <div class="ck-add"><input id="ck-new" type="text" placeholder="항목 추가 (예: 숙소 예약)" maxlength="200"><button data-act="ckAdd">추가</button></div>
       <div class="h4">사진 ${ph.length ? ph.length + '장' : ''}<button class="ghost" data-act="addPhotoEvent">+ 추가</button></div>
       ${ph.length ? `<div class="ph-grid" style="padding:0">${ph.map(p => thumb(p, 'event:' + ev.id)).join('')}</div>` : '<div class="empty" style="padding:6px 0">사진이 없어요</div>'}
+      ${dayPhHtml(ev, s, e)}
       ${cmList(ev.id)}
       <button class="danger" data-act="delEvent">일정 삭제</button>
     </div>
@@ -4739,10 +4855,11 @@ function lastOcc(ev, before) {
 function openSearch() {
   S.sheet = { type: 'search' };
   openSheet(`
-    <div class="search"><input id="q" type="search" placeholder="일정 제목·메모·장소 검색" autocomplete="off"><button data-act="closeSheet">닫기</button></div>
+    <div class="search"><input id="q" type="search" placeholder="일정·같이 하자·감상·댓글·쪽지·장소 검색" autocomplete="off"><button data-act="closeSheet">닫기</button></div>
     <div class="sh-b" id="sres"><div class="empty">검색어를 입력하세요</div></div>`);
   const q = $('#q');
-  q.addEventListener('input', () => renderSearch(q.value));
+  q.addEventListener('input', () => { renderSearch(q.value); clearTimeout(S.srchT); S.srchT = setTimeout(() => { if (q.value.trim()) searchChat(q.value.trim()); }, 400); });
+  const c = CHAT(); if (c && !S.chatSynced && !S.chatSyncP) { S.chatSyncP = c.sync().then(() => { S.chatSynced = true; S.chatSyncP = null; }).catch(() => { S.chatSyncP = null; }); }
   setTimeout(() => q.focus(), 200);
 }
 function hi(text, q) {
@@ -4769,9 +4886,10 @@ function renderSearch(raw) {
       <div><div class="t">${esc(evEmoji(h.ev))}${hi(h.ev.title, q)}</div>
       <div class="m">${koFull(h.date)}${h.ev.repeat !== 'none' ? ' · 🔁 ' + REPEAT[h.ev.repeat] : ''} · ${esc(o.name)}</div>${memo}</div></div>`;
   };
-  box.innerHTML = !hits.length ? '<div class="empty">찾는 일정이 없어요</div>'
-    : (fut.length ? `<div class="sec" style="margin:8px 4px">다가오는 일정</div><div class="res">${fut.map(row).join('')}</div>` : '')
-    + (past.length ? `<div class="sec" style="margin:8px 4px">지난 일정</div><div class="res">${past.map(row).join('')}</div>` : '');
+  box.innerHTML = (fut.length ? `<div class="sec" style="margin:8px 4px">다가오는 일정</div><div class="res">${fut.map(row).join('')}</div>` : '')
+    + (past.length ? `<div class="sec" style="margin:8px 4px">지난 일정</div><div class="res">${past.map(row).join('')}</div>` : '')
+    + renderSearchMore(q);
+  if (!box.querySelector('.row')) box.insertAdjacentHTML('afterbegin', '<div class="empty" id="sres-none">일정·리스트·댓글·장소에선 못 찾았어요</div>');
 }
 
 function settingsView() {
@@ -4785,7 +4903,9 @@ function settingsView() {
     <div class="card">
       <div class="set-row"><span>테마</span>${seg('theme', 'v', S.theme, [['auto', '자동'], ['light', '밝게'], ['dark', '어둡게']])}</div>
       <div class="set-row"><span>일정 색깔</span>${seg('colorMode', 'mode', S.colorMode, [['person', '사람별'], ['label', '라벨별']])}</div>
-      <div class="hint" style="padding:10px 0 0">이 폰에서만 바뀌어요. 테마 '자동'은 폰 설정을 따라가요.</div>
+      <div class="set-row"><span>캘린더 날씨</span>${seg('wxOn', 'v', wxOn() ? 'on' : 'off', [['on', '보이기'], ['off', '숨기기']])}</div>
+      <div class="set-row"><span>날씨 기본 지역</span><button class="ghost" data-act="wxLoc">${esc(wxLoc().name)} ›</button></div>
+      <div class="hint" style="padding:10px 0 0">이 폰에서만 바뀌어요. 테마 '자동'은 폰 설정을 따라가요. 날씨: Open-Meteo (CC BY 4.0)</div>
     </div>
     <div class="sec">사진</div>
     <div class="card">
@@ -5185,6 +5305,12 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
+  { id: '2026-12-23', date: '2026-12-23', title: '날씨 · 통합 검색 · 그날 사진', secs: [
+    ['🌤️ 날씨', ['캘린더 날짜 칸에 16일 뒤까지 날씨 아이콘이 보여요', '일정 상세에는 그 장소·시간 기준 날씨와 비 올 확률이 나와요', '설정 → 화면에서 날씨 기본 지역을 바꾸거나 숨길 수 있어요 (이 폰에서만)']],
+    ['🔎 통합 검색', ['🔍 검색에서 일정뿐 아니라 같이 하자·감상·댓글·장소·쪽지까지 한 번에 찾아요', '쪽지 결과를 누르면 대화 속 그 위치로 가요 (처음 한 번은 쪽지를 불러오느라 조금 걸려요)']],
+    ['📷 그날 사진', ['일정 상세에 같은 날 사진 탭에서 올린 사진이 "그날 사진"으로 보여요', '"이 일정에 붙이기"를 누르면 일정 사진으로 옮겨져요']],
+    ['✨ 같이 하자', ['일정을 같이 하자에 넣을 때 "하고 싶어요 (했어요는 직접 표시)"도 고를 수 있어요']],
+  ] },
   { id: '2026-12-21', date: '2026-12-21', title: '일정을 리스트에도 넣기', secs: [
     ['📋 리스트에 넣기', ['일정 만들 때 "리스트"에서 🎬 같이 보자 / ✨ 같이 하자를 고르면, 저장할 때 종류와 상태를 물어보고 리스트에도 넣어요', '라벨 관리에서 라벨마다 리스트를 정해 두면 그 라벨을 고를 때 자동으로 선택돼요 (예: 영화 라벨 → 같이 보자)', '리스트에 넣은 일정은 상세 화면에서 "같이 보자에 있어요 ›"로 바로 갈 수 있어요']],
     ['🗺️ 지도', ['지도 아래에 장소 목록이 생겼어요 (많이 간 순·최근 순)', '장소 목록에서 네이버 지도로도 열 수 있어요']],
@@ -5404,12 +5530,12 @@ function remindTxt(ev) {
 
 const CHAT = () => (typeof V2 !== 'undefined' && V2.chat) ? V2.chat : null;
 function msgUnread() { const c = CHAT(); return c && S.auth ? c.unread() : 0; }
-function openMsgs() {
+function openMsgs(at) {
   const c = CHAT();
   if (!c) return toast('새 버전 앱에서 쓸 수 있어요');
   S.cmPhoto = null;
   S.sheet = { type: 'msgs' };
-  S.chat = { list: null, more: false };
+  S.chat = at ? { list: at.list, more: false, around: true, hit: at.hit } : { list: null, more: false };
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl">💌 쪽지</span><span></span></div>
     <div class="sh-b" id="msg-b"><div id="msg-list">${msgListHtml()}</div></div>
@@ -5426,6 +5552,7 @@ function openMsgs() {
   }
   const b = $('#msg-b');
   if (b) b.addEventListener('scroll', () => { if (b.scrollTop < 40 && S.chat && S.chat.more && !S.chat.loading) msgMore(); });
+  if (at) { msgRefresh(false); setTimeout(() => { const h = $('.msg.hit'); if (h) h.scrollIntoView({ block: 'center' }); }, 50); return; }
   c.migrate().catch(() => {}).then(() => {
     if (!S.sheet || S.sheet.type !== 'msgs') return;
     let first = true;
@@ -5457,13 +5584,13 @@ function msgListHtml() {
   const me = S.auth.user, c = CHAT(), oRead = c ? c.otherRead() : 0;
   const list = S.chat.list.concat(S.msgPend || []);
   if (!list.length) return '<div class="empty" style="padding:40px 0">아직 쪽지가 없어요.<br>첫 쪽지를 보내보세요 💕</div>';
-  let day = '', out = S.chat.more ? '<button class="msg-more" data-act="msgMore">이전 쪽지 더 보기</button>' : '';
+  let day = '', out = S.chat.around ? '<div class="msg-ar">🔎 검색한 쪽지 주변이에요 <button data-act="msgLive">최신 쪽지로 ›</button></div>' : S.chat.more ? '<button class="msg-more" data-act="msgMore">이전 쪽지 더 보기</button>' : '';
   list.forEach(m => {
     const d = fmt(new Date(m.createdAt));
     if (d !== day) { day = d; out += `<div class="msg-day">${esc(koFull(d))} (${DOW[parse(d).getDay()]})</div>`; }
     const mine = m.user === me;
     const img = m.ph ? `<img src="data:image/jpeg;base64,${m.ph}">` : m.fileId ? `<img src="${imgUrl(m.fileId, 800)}" onerror="this.onerror=null;this.src='${imgFallback(m.fileId, 800)}'" data-act="msgImg" data-f="${m.fileId}">` : '';
-    out += `<div class="msg ${mine ? 'mine' : ''}">
+    out += `<div class="msg ${mine ? 'mine' : ''}${S.chat.hit === m.id ? ' hit' : ''}">
       ${mine ? '' : `<div class="msg-who">${avMode() === 'face' ? faceMini(m.user, 22) : ''}${esc(user(m.user).name)}</div>`}
       <div class="msg-row"><div class="msg-bb" ${mine && !m.pend ? `data-act="msgTap" data-id="${m.id}"` : ''}>${img}${m.text ? `<div class="msg-tx">${esc(m.text)}</div>` : ''}</div>
       <div class="msg-t">${m.pend ? '보내는 중…' : `${mine && m.ts > oRead ? '<b class="msg-rd">1</b>' : ''}${msgTime(m.createdAt)}`}</div></div></div>`;
@@ -5502,6 +5629,7 @@ function pickMsgPhoto() {
 }
 async function sendMsg() {
   const c = CHAT(), inp = $('#msg-in'); if (!c || !inp) return;
+  if (S.chat && S.chat.around) { const keep = inp.value, ph = S.msgPh; openMsgs(); const i2 = $('#msg-in'); if (i2) i2.value = keep; S.msgPh = ph; return setTimeout(sendMsg, 600); }
   const t = inp.value.trim(), ph = S.msgPh;
   if (!t && !ph) return;
   inp.value = ''; inp.style.height = ''; S.msgPh = null;
@@ -5850,6 +5978,108 @@ function mapGo(d) {
 function openPlace(p) {
   if (!S.data.kakaoKey) return window.open(mapUrl(p), '_blank');
   closeSheet(); openMap(p);
+}
+
+const WXC = [[[0], '☀️', '맑음'], [[1], '🌤️', '대체로 맑음'], [[2], '⛅', '구름 조금'], [[3], '☁️', '흐림'], [[45, 48], '🌫️', '안개'], [[51, 53, 55, 56, 57], '🌦️', '이슬비'], [[61, 63, 65, 66, 67], '🌧️', '비'], [[71, 73, 75, 77], '❄️', '눈'], [[80, 81, 82], '🌧️', '소나기'], [[85, 86], '🌨️', '눈 소나기'], [[95, 96, 99], '⛈️', '뇌우']];
+const wxCode = c => WXC.find(x => x[0].indexOf(+c) >= 0) || ['', '🌡️', ''];
+const WX = {};
+function wxOn() { try { return localStorage.getItem('wx_off') !== '1'; } catch (e) { return true; } }
+function wxLoc() { try { const v = JSON.parse(localStorage.getItem('wx_loc') || 'null'); if (v && isFinite(v.lat)) return v; } catch (e) {} return { name: '서울', lat: 37.5665, lng: 126.978 }; }
+function wxData(lat, lng) {
+  const k = (+lat).toFixed(2) + ',' + (+lng).toFixed(2);
+  let c = WX[k];
+  if (!c) {
+    c = WX[k] = { at: 0, data: null, p: null };
+    try { const v = JSON.parse(localStorage.getItem('wx_' + k) || 'null'); if (v && Date.now() - v.at < 3 * 3600e3) { c.at = v.at; c.data = v.data; } } catch (e) {}
+  }
+  if (Date.now() - c.at > 3600e3 && !c.p) {
+    const url = 'https:' + SL2 + 'api.open-meteo.com/v1/forecast?latitude=' + (+lat).toFixed(3) + '&longitude=' + (+lng).toFixed(3)
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code&forecast_days=16&timezone=Asia%2FSeoul';
+    c.p = fetch(url).then(r => r.ok ? r.json() : null).then(j => {
+      c.p = null;
+      if (!j || !j.daily) return;
+      c.at = Date.now(); c.data = j;
+      try { localStorage.setItem('wx_' + k, JSON.stringify({ at: c.at, data: j })); } catch (e) {}
+      render();
+      if (S.sheet && S.sheet.type === 'event') renderEventSheet(true);
+    }).catch(() => { c.p = null; c.at = Date.now() - 3000e3; });
+  }
+  return c.data;
+}
+function wxDay(d, lat, lng) {
+  if (!wxOn()) return null;
+  const j = wxData(lat, lng); if (!j) return null;
+  const i = j.daily.time.indexOf(d); if (i < 0) return null;
+  const w = wxCode(j.daily.weather_code[i]);
+  return { e: w[1], desc: w[2], lo: Math.round(j.daily.temperature_2m_min[i]), hi: Math.round(j.daily.temperature_2m_max[i]), p: j.daily.precipitation_probability_max[i], j };
+}
+function wxHour(j, d, hh) {
+  const i = (j.hourly && j.hourly.time || []).indexOf(d + 'T' + String(hh).padStart(2, '0') + ':00');
+  return i < 0 ? null : { p: j.hourly.precipitation_probability[i], e: wxCode(j.hourly.weather_code[i])[1] };
+}
+function wxCell(d) {
+  const t = todayStr(); if (d < t || d > addDays(t, 15)) return '';
+  const l = wxLoc(), w = wxDay(d, l.lat, l.lng);
+  return w ? `<i class="wx">${w.e}</i>` : '';
+}
+function wxDayTxt(d) {
+  const l = wxLoc(), w = wxDay(d, l.lat, l.lng);
+  return w ? `<span class="wxd">${w.e} ${w.lo}~${w.hi}°${w.p != null ? ' · 비 ' + w.p + '%' : ''}</span>` : '';
+}
+function wxEvent(ev, d) {
+  const t = todayStr(); if (d < t || d > addDays(t, 15)) return '';
+  const g = ev.place && !isHiddenPlace(ev.place) ? (S.data.geo || {})[ev.place.trim()] : null;
+  const l = Array.isArray(g) ? { name: ev.place, lat: g[0], lng: g[1] } : wxLoc();
+  const w = wxDay(d, l.lat, l.lng); if (!w) return '';
+  let txt = `${w.e} ${w.desc} · ${w.lo}~${w.hi}°`;
+  const hh = ev.allDay !== '1' && ev.startTime ? +ev.startTime.slice(0, 2) : null;
+  const h = hh != null ? wxHour(w.j, d, hh) : null;
+  txt += h ? ` · ${hh}시 비 ${h.p}%` : (w.p != null ? ` · 비 ${w.p}%` : '');
+  return `<div class="meta"><span>날씨</span><span>${esc(txt)} <span style="color:var(--sub);font-size:12px">(${esc(l.name)})</span></span></div>`;
+}
+async function wxLocPick() {
+  if (!S.data.kakaoKey) return toast('먼저 🗺️ 우리가 간 곳에서 카카오맵 키를 넣어 주세요');
+  const q = prompt('날씨 기본 지역 (예: 강서구, 판교)', wxLoc().name);
+  if (!q || !q.trim()) return;
+  try {
+    await kakaoLoad();
+    const r = await kGeo(q.trim());
+    if (!r.length) return toast('찾지 못했어요');
+    const i = await choose('날씨 기본 지역', r.slice(0, 6).map((x, j) => ({ label: x.name + (x.addr ? ' · ' + x.addr : ''), value: String(j) })));
+    if (i == null) return;
+    const x = r[+i];
+    try { localStorage.setItem('wx_loc', JSON.stringify({ name: q.trim(), lat: x.lat, lng: x.lng })); } catch (e) {}
+    toast('날씨 지역을 바꿨어요'); render();
+  } catch (e) { fail(e); }
+}
+
+function srchSec(title, rows) { return rows.length ? `<div class="sec" style="margin:8px 4px">${title} ${rows.length}</div><div class="res">${rows.join('')}</div>` : ''; }
+function renderSearchMore(q) {
+  const lq = q.toLowerCase(), has = s => String(s || '').toLowerCase().indexOf(lq) >= 0;
+  const w = S.data.wishes.filter(x => has(x.title) || has(x.memo) || has(x.place)).slice(0, 30).map(x => `<div class="row" data-act="srWish" data-id="${x.id}"><div><div class="t">${esc(wcatOf(x.cat).emoji)} ${hi(x.title, q)}</div><div class="m">${wishDone(x) ? '했어요' : '하고 싶어요'}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
+  const md = S.data.media.filter(x => has(x.title) || has(x.memo) || has(x.place) || has(x.director) || has(x.cast) || has(JSON.stringify(x.notes || ''))).slice(0, 30).map(x => `<div class="row" data-act="srMedia" data-id="${x.id}"><div><div class="t">${esc(kindOf(x.kind)[1])} ${hi(x.title, q)}</div><div class="m">${esc(ST_NAME[x.status] || '')}${x.date ? ' · ' + esc(ko(x.date)) : ''}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
+  const cm = S.data.comments.filter(c => !c.deletedAt && has(c.text) && cmWhere(c)).sort((a, b) => a.createdAt > b.createdAt ? -1 : 1).slice(0, 30).map(c => `<div class="row" data-act="cmGo" data-id="${c.id}"><div><div class="t">${hi(c.text.replace(/\s+/g, ' ').slice(0, 80), q)}</div><div class="m">${esc(user(c.user).name)} · ${esc(cmWhere(c))} · ${esc(ago(c.createdAt))}</div></div></div>`);
+  const pl = {};
+  [].concat(S.data.events.filter(e => !e.deletedAt).map(e => e.place), S.data.wishes.map(x => x.place), S.data.media.map(x => x.place)).forEach(p => { p = String(p || '').trim(); if (p && has(p) && !isHiddenPlace(p)) pl[p] = (pl[p] || 0) + 1; });
+  const pr = Object.keys(pl).sort((a, b) => pl[b] - pl[a]).slice(0, 20).map(p => `<div class="row" data-act="placeOpen" data-p="${esc(p)}"><div><div class="t">${pkOf(p) ? PK(pkOf(p).k)[1] : '📍'} ${hi(p, q)}</div><div class="m">${pl[p]}번 · 지도에서 보기</div></div></div>`);
+  return srchSec('✨ 같이 하자', w) + srchSec('🎬 감상', md) + srchSec('💬 댓글', cm) + srchSec('📍 장소', pr) + '<div id="sres-chat"></div>';
+}
+async function searchChat(q) {
+  const c = CHAT(), box = $('#sres-chat'); if (!c || !box) return;
+  const my = S.srchSeq = (S.srchSeq || 0) + 1;
+  box.innerHTML = `<div class="sec" style="margin:8px 4px">💌 쪽지</div><div class="hint" style="padding:0 6px">${S.chatSynced ? '찾는 중…' : '쪽지를 불러오는 중… (처음 한 번만 조금 걸려요)'}</div>`;
+  try {
+    if (!S.chatSynced) { S.chatSyncP = S.chatSyncP || c.sync(); await S.chatSyncP; S.chatSynced = true; S.chatSyncP = null; }
+    const r = await c.search(q);
+    if (my !== S.srchSeq || !$('#sres-chat')) return;
+    $('#sres-chat').innerHTML = srchSec('💌 쪽지', r.slice(0, 40).map(m => `<div class="row" data-act="srChat" data-id="${m.id}"><div><div class="t">${hi(m.text.replace(/\s+/g, ' ').slice(0, 80), q)}</div><div class="m">${esc(user(m.user).name)} · ${esc(koFull(fmt(new Date(m.createdAt))))} ${esc(msgTime(m.createdAt))}</div></div></div>`));
+  } catch (e) { S.chatSyncP = null; if ($('#sres-chat')) $('#sres-chat').innerHTML = `<div class="hint" style="padding:0 6px">쪽지 검색을 못 했어요 (${esc(String(e.code || e.message || e))})</div>`; }
+}
+async function openMsgsAt(id) {
+  const c = CHAT(); if (!c) return;
+  const list = await c.around(id, 40);
+  if (!list) return toast('그 쪽지를 찾지 못했어요');
+  closeSheet(); openMsgs({ list, hit: id });
 }
 
 function pushLocal() { try { return localStorage.getItem('push_tok') || ''; } catch (e) { return ''; } }
@@ -6930,6 +7160,18 @@ const ACT = {
   mapRow: d => { const st = S.sheet; if (!st || st.type !== 'map') return; if (st.sel === d.p) { st.sel = ''; mapDraw(false); return; } mapFocus(d.p); },
   mapPriv: () => mapPriv(),
   placeOpen: d => openPlace(d.p),
+  srWish: d => { closeSheet(); openWish(d.id); },
+  srMedia: d => { closeSheet(); openMedia(d.id); },
+  srChat: d => openMsgsAt(d.id),
+  msgLive: () => openMsgs(),
+  wxLoc: () => wxLocPick(),
+  wxOn: d => { try { localStorage.setItem('wx_off', d.v === 'off' ? '1' : '0'); } catch (e) {} render(); },
+  attachDayPh: async d => {
+    const ev = S.data.events.find(x => x.id === S.sheet.id); if (!ev) return;
+    const l = dayPhList(ev, d.s, d.e); if (!l.length) return;
+    if (!confirm(`그날 사진 ${l.length}장을 이 일정에 붙일까요?`)) return;
+    try { await run('api_attachPhotos', S.auth, { ids: l.map(p => p.id), eventId: ev.id }); await reload(true); renderEventSheet(true); toast('일정에 붙였어요'); } catch (e) { fail(e); }
+  },
   evList: d => { closeSheet(); if (d.l === 'media') openMedia(d.id); else openWish(d.id); },
   ppFind: d => ppFind(d.i),
   ppPick: d => ppPick(d.i, +d.n),
