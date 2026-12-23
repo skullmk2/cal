@@ -381,6 +381,17 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .wish .wa button,.wish .wa a{font-size:13px;padding:7px 12px;border-radius:99px;background:var(--bg);text-decoration:none;color:inherit}
 .wish .wa .pri{background:var(--accent);color:#fff;font-weight:700}
 .wish.done{opacity:.75}
+.wish.cx,.mcard.cx{opacity:.6}
+.wish.cx .wt,.mcard.cx b{text-decoration:line-through}
+.row.cx{opacity:.6}
+.row.cx .t{text-decoration:line-through}
+.cxt{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--sub);margin-right:5px;vertical-align:1px}
+.cxb{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:var(--line);font-size:14px;display:flex;align-items:center;gap:8px}
+.cxb span{flex:1;color:var(--sub)}
+.cxb button{font-size:13px;font-weight:600;padding:6px 10px;border-radius:10px;background:var(--card)}
+.cxbtn{display:block;width:100%;margin:14px 0 0;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--sub)}
+.cxsec{display:block;margin:16px 12px 8px;color:var(--sub);font-size:14px;font-weight:600}
+.ch-box input.ch-in{background:var(--card);border-radius:14px;padding:14px;font-size:16px;border:0;color:var(--ink)}
 .wish{cursor:pointer}
 .top .today-btn{margin-left:6px}
 /* 감상 기록 */
@@ -761,16 +772,16 @@ const CONFIG = {
 const HOLIDAY_CAL = 'ko.south_korea#holiday@group.v.calendar.google.com';
 
 const TABLES = {
-  events:   ['id', 'title', 'start', 'end', 'allDay', 'startTime', 'endTime', 'repeat', 'until', 'memo', 'owner', 'createdBy', 'createdAt', 'updatedAt', 'exdates', 'place', 'label', 'deletedAt', 'dday', 'srcUid', 'remind', 'nomap'],
+  events:   ['id', 'title', 'start', 'end', 'allDay', 'startTime', 'endTime', 'repeat', 'until', 'memo', 'owner', 'createdBy', 'createdAt', 'updatedAt', 'exdates', 'place', 'label', 'deletedAt', 'dday', 'srcUid', 'remind', 'nomap', 'cancel'], // cancel: 취소 표시 {"*": 이유} 또는 {회차날짜: 이유}
   comments: ['id', 'eventId', 'user', 'text', 'createdAt', 'hearts', 'fileId', 'editedAt', 'parentId', 'replyTo', 'deletedAt'],
   photos:   ['id', 'fileId', 'date', 'eventId', 'caption', 'user', 'createdAt', 'deletedAt', 'hearts', 'takenAt'],
   annivs:   ['id', 'title', 'date', 'mode', 'createdBy', 'createdAt'],
   labels:   ['id', 'name', 'emoji', 'color', 'sort', 'list'], // list: 이 라벨 일정을 넣을 리스트 (media/wish)
-  wishes:   ['id', 'title', 'place', 'memo', 'label', 'eventId', 'createdBy', 'createdAt', 'cat', 'doneAt', 'doneBy', 'noauto'], // 같이 하자 (noauto: 연결된 일정 날짜가 지나도 자동으로 완료 안 함)
+  wishes:   ['id', 'title', 'place', 'memo', 'label', 'eventId', 'createdBy', 'createdAt', 'cat', 'doneAt', 'doneBy', 'noauto', 'cancelAt', 'cancelBy', 'cancelNote'], // 같이 하자 (noauto: 연결된 일정 날짜가 지나도 자동으로 완료 안 함)
   wcats:    ['id', 'name', 'emoji', 'sort'], // 같이 하자 분류
   checks:   ['id', 'eventId', 'text', 'done', 'doneBy', 'createdBy', 'createdAt'],
   activity: ['id', 'type', 'user', 'targetId', 'date', 'text', 'createdAt'], // 새 소식 목록
-  media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link', 'eventId'], // 감상 기록
+  media:    ['id', 'kind', 'title', 'status', 'date', 'who', 'place', 'fileId', 'notes', 'createdBy', 'createdAt', 'updatedAt', 'imageUrl', 'time', 'cur', 'total', 'memo', 'photos', 'director', 'cast', 'genre', 'runtime', 'year', 'link', 'eventId', 'cancelAt', 'cancelBy', 'cancelNote'], // 감상 기록
   msgs:     ['id', 'user', 'text', 'fileId', 'createdAt', 'readAt'], // 쪽지 (새 버전은 Firestore chat 컬렉션에 하나씩. 시트에는 백업만)
   chatmeta: ['id', 'last', 'read', 'unread'], // 쪽지 사람별: 마지막으로 보낸 때, 어디까지 읽었는지, 안 읽은 수 (연도별 보낸 수 y2026 등)
 };
@@ -1047,6 +1058,8 @@ const SAVE_APIS = {
   api_savePlaces: api_savePlaces,
   api_eventToList: api_eventToList,
   api_attachPhotos: api_attachPhotos,
+  api_cancelEvent: api_cancelEvent,
+  api_cancelItem: api_cancelItem,
   api_setKakaoKey: api_setKakaoKey,
   api_addCheck: api_addCheck,
   api_addComment: api_addComment,
@@ -1266,6 +1279,7 @@ function api_saveEvent(auth, ev) {
       if (typeof ev.exdates === 'string') { // 반복 전체를 옮긴 경우 빠진 회차도 같이 이동
         merged.exdates = ev.exdates.split(',').filter(x => RE_DATE.test(x)).join(',');
       }
+      if (typeof ev.cancel === 'string') merged.cancel = cxStr_(cxMap_(ev));
       if (repeat === 'none') merged.exdates = '';
       update_('events', ev.id, merged);
       return merged;
@@ -1307,6 +1321,47 @@ function api_restoreEvent(auth, id) {
     const cur = read_('events').find(e => e.id === id);
     if (cur) update_('events', id, Object.assign({}, cur, { deletedAt: '' }));
     return true;
+  });
+}
+
+/* ---------- 취소 표시 (지우지 않고 '취소됨'으로 남김) ---------- */
+function cxMap_(ev) {
+  try { const o = JSON.parse((ev && ev.cancel) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function cxStr_(o) {
+  const out = {};
+  Object.keys(o).forEach(k => { if (k === '*' || RE_DATE.test(k)) out[k] = clean_(o[k], 200); });
+  return Object.keys(out).length ? JSON.stringify(out) : '';
+}
+// s: 그 회차 시작일. 일정 전체가 취소됐거나 그 회차가 취소됐으면 true
+function isCx_(ev, s) { const o = cxMap_(ev); return o['*'] != null || (!!s && o[s] != null); }
+
+// q: { id, key: '*'(전체) 또는 회차 날짜, note, undo }
+function api_cancelEvent(auth, q) {
+  auth_(auth);
+  return write_(() => {
+    const cur = read_('events').find(e => e.id === q.id);
+    if (!cur) throw new Error('일정을 찾을 수 없어요');
+    const key = cur.repeat !== 'none' && RE_DATE.test(q.key || '') ? q.key : '*';
+    const o = cxMap_(cur);
+    if (q.undo) delete o[key]; else o[key] = clean_(q.note, 200);
+    const merged = Object.assign({}, cur, { cancel: cxStr_(o), updatedAt: new Date().toISOString() });
+    update_('events', cur.id, merged);
+    return merged;
+  });
+}
+
+// 같이 하자 / 같이 보자 항목 취소 표시. q: { list: 'wish'|'media', id, note, undo }
+function api_cancelItem(auth, q) {
+  const me = auth_(auth);
+  const t = q.list === 'media' ? 'media' : 'wishes';
+  return write_(() => {
+    const cur = read_(t).find(x => x.id === q.id);
+    if (!cur) throw new Error('항목을 찾을 수 없어요');
+    const merged = Object.assign({}, cur, q.undo ? { cancelAt: '', cancelBy: '', cancelNote: '' }
+      : { cancelAt: new Date().toISOString(), cancelBy: me.id, cancelNote: clean_(q.note, 200) });
+    update_(t, cur.id, merged);
+    return merged;
   });
 }
 
@@ -2701,7 +2756,7 @@ function remindCron_() {
     if (!isFinite(mins)) return;
     for (let k = -1; k <= 2; k++) {
       const d = addDaysStr_(today, k);
-      if (occStart_(ev, d) !== d) continue;
+      if (occStart_(ev, d) !== d || isCx_(ev, d)) continue;
       const allDay = ev.allDay === '1' || !ev.startTime;
       const at = kstMs_(d, allDay ? '09:00' : ev.startTime) - mins * 60e3;
       if (at <= last + ahead || at > nowMs + ahead) continue;
@@ -2752,7 +2807,7 @@ function dayLines_(d) {
   const nameOf = id => (CONFIG.USERS.find(u => u.id === id) || CONFIG.BOTH).name;
   const labels = {};
   read_('labels').forEach(l => { labels[l.id] = l; });
-  const evs = read_('events').filter(e => !e.deletedAt).map(e => ({ e, s: occStart_(e, d) })).filter(x => x.s);
+  const evs = read_('events').filter(e => !e.deletedAt).map(e => ({ e, s: occStart_(e, d) })).filter(x => x.s && !isCx_(x.e, x.s));
   evs.sort((a, b) => {
     const ka = (a.e.allDay === '1' ? '0' : '1') + (a.e.startTime || ''), kb = (b.e.allDay === '1' ? '0' : '1') + (b.e.startTime || '');
     return ka < kb ? -1 : ka > kb ? 1 : 0;
@@ -2763,7 +2818,7 @@ function dayLines_(d) {
     const when = s !== d ? '이어서' : timed ? e.startTime + (RE_TIME.test(e.endTime) ? '~' + e.endTime : '') : '하루 종일';
     return '• ' + when + '  ' + (l && l.emoji ? l.emoji + ' ' : '') + e.title + ' (' + nameOf(e.owner) + ')' + (e.place ? ' 📍' + e.place : '');
   });
-  read_('media').filter(m => m.date === d && m.status !== 'done').forEach(m => {
+  read_('media').filter(m => m.date === d && m.status !== 'done' && !m.cancelAt).forEach(m => {
     lines.push('• ' + (m.time || '') + (m.time ? '  ' : '') + (KINDS[m.kind] || '🎬') + ' ' + m.title + (m.place ? ' 📍' + m.place : ''));
   });
   annivLabels_(read_('annivs'), d).forEach(t => lines.push('• 💕 ' + t));
@@ -2783,12 +2838,12 @@ function tgMorning_(d, force) {
     }
   });
   read_('events').filter(e => !e.deletedAt && e.dday === '1').forEach(e => {
-    for (let k = 1; k <= 30; k++) { if (occStart_(e, addDaysStr_(d, k)) === addDaysStr_(d, k)) { ups.push({ k, t: e.title }); break; } }
+    for (let k = 1; k <= 30; k++) { if (occStart_(e, addDaysStr_(d, k)) === addDaysStr_(d, k) && !isCx_(e, addDaysStr_(d, k))) { ups.push({ k, t: e.title }); break; } }
   });
   ups.sort((a, b) => a.k - b.k);
   if (ups.length) out.push('', '💕 다가오는 날', ups.slice(0, 3).map(x => '• ' + x.t + ' D-' + x.k).join('\n'));
   // 같이 보자: 보는 중
-  const doing = read_('media').filter(m => m.status === 'doing');
+  const doing = read_('media').filter(m => m.status === 'doing' && !m.cancelAt);
   if (doing.length) {
     const unit = k => (k === 'drama' || k === 'show') ? '화' : k === 'book' ? '쪽' : '';
     out.push('', '📺 보는 중', doing.slice(0, 5).map(m => '• ' + (KINDS[m.kind] || '') + ' ' + m.title
@@ -3043,7 +3098,7 @@ function auth_(a) {
   return u;
 }
 
-const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_attachPhotos: api_attachPhotos, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_eventToList: api_eventToList, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
+const API = {api_addCheck: api_addCheck, api_addComment: api_addComment, api_addMediaPhoto: api_addMediaPhoto, api_attachPhotos: api_attachPhotos, api_cancelEvent: api_cancelEvent, api_cancelItem: api_cancelItem, api_deleteAnniv: api_deleteAnniv, api_deleteCheck: api_deleteCheck, api_deleteComment: api_deleteComment, api_deleteEvent: api_deleteEvent, api_deleteLabel: api_deleteLabel, api_deleteMedia: api_deleteMedia, api_deletePhoto: api_deletePhoto, api_deletePhotos: api_deletePhotos, api_deleteWcat: api_deleteWcat, api_deleteWish: api_deleteWish, api_do: api_do, api_editComment: api_editComment, api_eventToList: api_eventToList, api_getAll: api_getAll, api_getVersion: api_getVersion, api_holidays: api_holidays, api_icsInfo: api_icsInfo, api_importEvents: api_importEvents, api_markNoteSeen: api_markNoteSeen, api_markSeen: api_markSeen, api_mediaInfoDetail: api_mediaInfoDetail, api_mediaProgress: api_mediaProgress, api_publicUsers: api_publicUsers, api_purgeEvent: api_purgeEvent, api_purgePhoto: api_purgePhoto, api_pushInfo: api_pushInfo, api_pushOff: api_pushOff, api_pushOn: api_pushOn, api_pushSetKey: api_pushSetKey, api_pushTest: api_pushTest, api_removeMediaPhoto: api_removeMediaPhoto, api_restoreEvent: api_restoreEvent, api_restoreLoginPhoto: api_restoreLoginPhoto, api_restorePhoto: api_restorePhoto, api_saveAnniv: api_saveAnniv, api_saveEvent: api_saveEvent, api_saveGeo: api_saveGeo, api_saveLabel: api_saveLabel, api_saveMedia: api_saveMedia, api_savePlaces: api_savePlaces, api_saveWcat: api_saveWcat, api_saveWish: api_saveWish, api_searchMediaInfo: api_searchMediaInfo, api_setAvMode: api_setAvMode, api_setAvatar: api_setAvatar, api_setHomeMeta: api_setHomeMeta, api_setKakaoKey: api_setKakaoKey, api_setLoginBg: api_setLoginBg, api_setMediaNote: api_setMediaNote, api_setPhotosDate: api_setPhotosDate, api_setTmdbKey: api_setTmdbKey, api_setUpMode: api_setUpMode, api_setWishDone: api_setWishDone, api_tgCheck: api_tgCheck, api_tgInfo: api_tgInfo, api_tgNote: api_tgNote, api_tgNoteDone: api_tgNoteDone, api_tgOff: api_tgOff, api_tgPreview: api_tgPreview, api_tgSetSched: api_tgSetSched, api_tgSetToken: api_tgSetToken, api_tgStart: api_tgStart, api_tgTest: api_tgTest, api_tmdbInfo: api_tmdbInfo, api_toggleCheck: api_toggleCheck, api_toggleCommentHeart: api_toggleCommentHeart, api_toggleHeart: api_toggleHeart, api_updatePhoto: api_updatePhoto, api_uploadPhoto: api_uploadPhoto};
 return { API, CONFIG, TABLES, V2_BUCKETS, V2_DOMAIN, dailyCleanup };
 })();
 </script>
@@ -3494,7 +3549,7 @@ function applyTheme(t) {
 }
 applyTheme(store.get('theme'));
 
-const SAVE_FNS = new Set(['api_saveGeo', 'api_savePlaces', 'api_eventToList', 'api_attachPhotos', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
+const SAVE_FNS = new Set(['api_cancelEvent', 'api_cancelItem', 'api_saveGeo', 'api_savePlaces', 'api_eventToList', 'api_attachPhotos', 'api_setKakaoKey', 'api_removeMediaPhoto', 'api_addCheck', 'api_addComment', 'api_deleteAnniv', 'api_deleteCheck', 'api_deleteComment', 'api_deleteEvent', 'api_deleteLabel', 'api_deleteMedia', 'api_deletePhoto', 'api_deletePhotos', 'api_deleteWcat', 'api_deleteWish', 'api_editComment', 'api_mediaProgress', 'api_purgeEvent', 'api_purgePhoto', 'api_restoreEvent', 'api_restorePhoto', 'api_saveAnniv', 'api_saveEvent', 'api_saveLabel', 'api_saveMedia', 'api_saveWcat', 'api_saveWish', 'api_setMediaNote', 'api_setWishDone', 'api_toggleCheck', 'api_toggleCommentHeart', 'api_toggleHeart', 'api_updatePhoto', 'api_setPhotosDate']);
 function run(fn, ...args) {
   if (!SAVE_FNS.has(fn) || !S.auth) return runRaw(fn, ...args);
   return runRaw('api_do', S.auth, fn, args).then(r => { S.preAll = { d: r.all, t: Date.now() }; return r.result; });
@@ -3631,7 +3686,7 @@ function buildIdx() {
   const idx = { cmtByEv: {}, cmtAll: {}, phByEv: {}, phByDate: {}, ckByEv: {} };
   S.data.checks.slice().sort((a, b) => a.createdAt < b.createdAt ? -1 : 1)
     .forEach(c => (idx.ckByEv[c.eventId] = idx.ckByEv[c.eventId] || []).push(c));
-  S.data.events.forEach(ev => { ev._ex = new Set((ev.exdates || '').split(',').filter(Boolean)); });
+  S.data.events.forEach(ev => { ev._ex = new Set((ev.exdates || '').split(',').filter(Boolean)); ev._cx = cxParse(ev.cancel); });
   S.data.comments.sort((a, b) => a.createdAt < b.createdAt ? -1 : 1);
   S.data.comments.concat(S.pendCm || []).forEach(c => {
       (idx.cmtAll[c.eventId] = idx.cmtAll[c.eventId] || []).push(c);
@@ -3691,6 +3746,15 @@ function occStart(ev, d) {
   }
   return null;
 }
+const cxParse = s => { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+function evCx(ev, d) {
+  const o = ev._cx || cxParse(ev.cancel);
+  if (o['*'] != null) return { key: '*', note: o['*'] };
+  const s = d && occStart(ev, d);
+  return s && o[s] != null ? { key: s, note: o[s] } : null;
+}
+const evCxAll = ev => (ev._cx || cxParse(ev.cancel))['*'] != null;
+const cxNote = n => n ? ' · ' + esc(n) : '';
 function eventsOn(d) {
   return S.data.events.filter(ev => occStart(ev, d))
     .sort((a, b) => {
@@ -3748,7 +3812,7 @@ const mNotes = m => { try { return JSON.parse(m.notes || '{}'); } catch (e) { re
 const fmtR = r => String(Math.round((+r || 0) * 10) / 10);
 const starsHtml = r => { const v = Math.max(0, Math.min(5, +r || 0)); return `<span class="stars2"><span class="bg">★★★★★</span><span class="fg" style="width:${v / 5 * 100}%">★★★★★</span></span><span class="rnum">${fmtR(v)}</span>`; };
 const mediaImg = (m, w) => m.fileId ? imgUrl(m.fileId, w) : (m.imageUrl || '');
-const mediaOn = d => S.data.media.filter(m => m.date === d).sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1);
+const mediaOn = d => S.data.media.filter(m => m.date === d && !m.cancelAt).sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1);
 const oneShot = k => k === 'movie' || k === 'perf';
 const unitOf = k => (k === 'drama' || k === 'show') ? '화' : k === 'book' ? '쪽' : '';
 const stepOf = k => k === 'book' ? 10 : 1;
@@ -3798,7 +3862,7 @@ function render() {
 
 function ddEvents() {
   const t = todayStr();
-  return S.data.events.filter(e => e.dday === '1').map(e => ({ e, d: nextOcc(e, t) }))
+  return S.data.events.filter(e => e.dday === '1').map(e => ({ e, d: nextOcc(e, t, true) }))
     .filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1).slice(0, 5);
 }
 function ddayStrip() {
@@ -3832,7 +3896,7 @@ function calView() {
     const an = annivLabels(d), evs = eventsOn(d), ph = S.idx.phByDate[d], h = hol(d);
     const items = (h ? [`<div class="chip hl ${h.off ? '' : 'obs'}">${esc(h.n)}</div>`] : [])
       .concat(an.map(x => `<div class="chip an">♥ ${esc(x)}</div>`))
-      .concat(evs.map(ev => { const c = evColor(ev); return `<div class="chip${ev._pend ? ' pend' : ''}" data-act="dayEv" data-id="${ev.id}" data-date="${d}" style="background:${hexA(c, .16)};color:${c}">${esc(evEmoji(ev) + ev.title)}</div>`; }))
+      .concat(evs.filter(ev => !evCx(ev, d)).map(ev => { const c = evColor(ev); return `<div class="chip${ev._pend ? ' pend' : ''}" data-act="dayEv" data-id="${ev.id}" data-date="${d}" style="background:${hexA(c, .16)};color:${c}">${esc(evEmoji(ev) + ev.title)}</div>`; }))
       .concat(mediaOn(d).map(m => `<div class="chip md ${m.status === 'want' ? 'plan' : ''}">${esc(kindOf(m.kind)[1] + ' ' + m.title)}</div>`));
     const show = items.slice(0, 3).join('') + (items.length > 3 ? `<div class="more">+${items.length - 3}</div>` : '');
     cells += `<div class="cell ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''} ${h && h.off ? 'hol' : ''} ${inM ? '' : 'out'} ${d === t ? 'today' : ''} ${d === S.sel ? 'sel' : ''}" data-act="day" data-date="${d}">
@@ -3902,9 +3966,10 @@ function evRow(ev, d) {
   const multi = (ev.end || ev.start) !== ev.start;
   let time = ev.allDay === '1' ? '종일' : [ev.startTime, ev.endTime].filter(Boolean).join(' ~ ') || '시간 미정';
   if (multi) time += ` · ${diffDays(s, d) + 1}/${diffDays(ev.start, ev.end) + 1}일째`;
-  return `<div class="row${ev._pend ? ' pend' : ''}" data-act="openEvent" data-id="${ev.id}" data-date="${d}">
+  const cx = evCx(ev, d);
+  return `<div class="row${ev._pend ? ' pend' : ''}${cx ? ' cx' : ''}" data-act="openEvent" data-id="${ev.id}" data-date="${d}">
     <i class="bar" style="background:${evColor(ev)}"></i>${avMode() === 'face' ? `<span class="rowfa">${faceMini(ev.owner, 26)}</span>` : ''}
-    <div class="rc"><div class="t">${esc(evEmoji(ev) + ev.title)}</div><div class="m">${esc(time)} · ${esc(o.name)}${ev.repeat !== 'none' ? ' · 🔁' : ''}${ev.place ? ' · 📍' + esc(ev.place) : ''}</div>${cmPreview(ev)}</div>
+    <div class="rc"><div class="t">${cx ? '<span class="cxt">취소</span>' : ''}${esc(evEmoji(ev) + ev.title)}</div><div class="m">${cx ? '취소됨' + cxNote(cx.note) + ' · ' : ''}${esc(time)} · ${esc(o.name)}${ev.repeat !== 'none' ? ' · 🔁' : ''}${ev.place ? ' · 📍' + esc(ev.place) : ''}</div>${cmPreview(ev)}</div>
     <div class="r">${cks.length ? `☑️${nd}/${cks.length}` : ''} ${nc ? '💬' + nc : ''} ${np ? '📷' + np : ''}</div></div>`;
 }
 function listView() {
@@ -4147,10 +4212,12 @@ function renderEventSheet(keep) {
   const timeTxt = ev.allDay === '1' ? '종일' : [ev.startTime, ev.endTime].filter(Boolean).join(' ~ ') || '시간 미정';
   const ph = S.idx.phByEv[ev.id] || [], cm = S.idx.cmtByEv[ev.id] || [];
   const cks = S.idx.ckByEv[ev.id] || [], nd = cks.filter(c => c.done === '1').length, lb = labelOf(ev.label);
+  const cx = evCx(ev, d);
   setSheet(`
     <div class="sh-h"><button data-act="closeSheet">닫기</button><span class="ttl"></span><button class="pri" data-act="editEvent">수정</button></div>
     <div class="sh-b">
       <div class="ev-title"><i style="background:${evColor(ev)}"></i>${esc(evEmoji(ev) + ev.title)}</div>
+      ${cx ? `<div class="cxb">🚫 <span>취소됨${cx.key !== '*' && ev.repeat !== 'none' ? ' (이 날만)' : ''}${cxNote(cx.note)}</span><button data-act="evUncx">되돌리기</button></div>` : ''}
       <div class="meta"><span>날짜</span><span>${dateTxt}</span></div>
       <div class="meta"><span>시간</span><span>${esc(timeTxt)}</span></div>
       ${ev.repeat !== 'none' ? `<div class="meta"><span>반복</span><span>${REPEAT[ev.repeat]}${ev.until ? ` (${koFull(ev.until)}까지)` : ''}</span></div>` : ''}
@@ -4158,7 +4225,7 @@ function renderEventSheet(keep) {
       ${lb ? `<div class="meta"><span>라벨</span><span style="color:${lb.color};font-weight:600">${esc(lb.emoji + ' ' + lb.name)}</span></div>` : ''}
       ${ev.place ? `<div class="meta"><span>장소</span><button class="place" data-act="placeOpen" data-p="${esc(ev.place)}">${ev.nomap !== '1' && pkOf(ev.place) ? PK(pkOf(ev.place).k)[1] : '📍'} ${esc(ev.place)} ›</button></div>` : ''}
       ${ev.remind ? `<div class="meta"><span>알림</span><span>⏰ ${esc(remindTxt(ev))}</span></div>` : ''}
-      ${wxEvent(ev, s)}
+      ${cx ? '' : wxEvent(ev, s)}
       ${(lk => lk ? `<div class="meta"><span>리스트</span><button class="place" data-act="evList" data-l="${lk.list}" data-id="${lk.id}">${lk.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}에 있어요 ›</button></div>` : '')(evListLink(ev.id))}
       ${ev.memo ? `<div class="memo">${esc(ev.memo)}</div>` : ''}
       <div class="h4">체크리스트 ${cks.length ? nd + '/' + cks.length : ''}</div>
@@ -4172,6 +4239,7 @@ function renderEventSheet(keep) {
       ${ph.length ? `<div class="ph-grid" style="padding:0">${ph.map(p => thumb(p, 'event:' + ev.id)).join('')}</div>` : '<div class="empty" style="padding:6px 0">사진이 없어요</div>'}
       ${dayPhHtml(ev, s, e)}
       ${cmList(ev.id)}
+      ${cx ? '' : '<button class="cxbtn" data-act="evCx">🚫 취소됨으로 표시</button>'}
       <button class="danger" data-act="delEvent">일정 삭제</button>
     </div>
     ${cmBar()}`);
@@ -4322,11 +4390,97 @@ async function delEvent() {
     if (!scope) return;
     if (scope === 'one') occ = occStart(ev, S.sheet.date) || S.sheet.date;
   } else if (!confirm('이 일정을 휴지통으로 옮길까요?\n30일 안에 설정 → 휴지통에서 되살릴 수 있어요.')) return;
+  const li = occ ? null : await askListCx(ev);
   closeSheet();
   optimistic({
-    apply: d => { if (occ) { const e = d.events.find(x => x.id === ev.id); if (e && (e.exdates || '').split(',').indexOf(occ) < 0) e.exdates = (e.exdates ? e.exdates + ',' : '') + occ; } else d.events = d.events.filter(x => x.id !== ev.id); },
-    call: () => run('api_deleteEvent', S.auth, ev.id, occ),
+    apply: d => { if (occ) { const e = d.events.find(x => x.id === ev.id); if (e && (e.exdates || '').split(',').indexOf(occ) < 0) e.exdates = (e.exdates ? e.exdates + ',' : '') + occ; } else d.events = d.events.filter(x => x.id !== ev.id); if (li) cxApplyItem(d, li, '', false); },
+    call: () => run('api_deleteEvent', S.auth, ev.id, occ).then(r => li ? run('api_cancelItem', S.auth, { list: li.list, id: li.id, note: '' }) : r),
     ok: occ ? '삭제했어요' : '휴지통으로 옮겼어요',
+  });
+}
+
+function askCxNote(title) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'chooser';
+    el.innerHTML = `<div class="ch-box"><div class="ch-t">${esc(title)}</div>
+      <input class="ch-in" id="cx-note" type="text" maxlength="200" placeholder="이유 (안 적어도 돼요 · 예: 비 와서)">
+      <button data-v="1" class="dg">🚫 취소됨으로 표시</button>
+      <button data-v="0" class="cancel">닫기</button></div>`;
+    const done = v => { el.remove(); res(v); };
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const b = e.target.closest('button');
+      if (b) return done(b.dataset.v === '1' ? $('#cx-note').value.trim() : null);
+      if (e.target === el) done(null);
+    });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done($('#cx-note').value.trim()); } if (e.key === 'Escape') done(null); });
+    document.body.appendChild(el);
+    setTimeout(() => { const i = $('#cx-note'); if (i) i.focus(); }, 50);
+  });
+}
+function listItemOf(lk) { return !lk ? null : lk.list === 'media' ? S.data.media.find(x => x.id === lk.id) : S.data.wishes.find(x => x.id === lk.id); }
+async function askListCx(ev) {
+  const lk = evListLink(ev.id), it = listItemOf(lk);
+  if (!it || it.cancelAt || (lk.list === 'media' ? it.status === 'done' : !!it.doneAt)) return null;
+  const v = await choose(`${lk.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}의 '${it.title}'도 취소됨으로 둘까요?`, [
+    { label: '리스트도 취소됨으로', value: 'yes', danger: true }, { label: '리스트는 그대로 두기', value: 'no' }]);
+  return v === 'yes' ? lk : null;
+}
+function cxApplyItem(d, lk, note, undo) {
+  const x = (lk.list === 'media' ? d.media : d.wishes).find(y => y.id === lk.id); if (!x) return;
+  Object.assign(x, undo ? { cancelAt: '', cancelBy: '', cancelNote: '' } : { cancelAt: new Date().toISOString(), cancelBy: S.auth.user, cancelNote: note || '' });
+}
+function cxApplyEv(d, id, key, note, undo) {
+  const e = d.events.find(x => x.id === id); if (!e) return;
+  const o = cxParse(e.cancel);
+  if (undo) delete o[key]; else o[key] = note || '';
+  e.cancel = Object.keys(o).length ? JSON.stringify(o) : '';
+}
+async function evCancel() {
+  const ev = S.data.events.find(e => e.id === S.sheet.id); if (!ev) return;
+  if (isTmp(ev.id)) return toast('저장하는 중이에요. 잠깐만요');
+  let key = '*';
+  if (ev.repeat !== 'none') {
+    const sc = await choose('반복 일정 취소', [{ label: '이 날만 취소', value: 'one' }, { label: '모든 반복 일정 취소', value: 'all' }]);
+    if (!sc) return;
+    if (sc === 'one') key = occStart(ev, S.sheet.date) || S.sheet.date;
+  }
+  const note = await askCxNote(key === '*' ? `'${ev.title}' 일정을 취소됨으로 표시할까요?` : `${ko(key)} '${ev.title}'만 취소됨으로 표시할까요?`);
+  if (note == null) return;
+  const li = key === '*' ? await askListCx(ev) : null;
+  optimistic({
+    apply: d => { cxApplyEv(d, ev.id, key, note, false); if (li) cxApplyItem(d, li, note, false); },
+    call: () => run('api_cancelEvent', S.auth, { id: ev.id, key, note }).then(r => li ? run('api_cancelItem', S.auth, { list: li.list, id: li.id, note }) : r),
+    ok: '취소됨으로 표시했어요',
+  });
+}
+async function evUncancel() {
+  const ev = S.data.events.find(e => e.id === S.sheet.id); if (!ev) return;
+  const cx = evCx(ev, S.sheet.date); if (!cx) return;
+  const lk = cx.key === '*' ? evListLink(ev.id) : null, it = listItemOf(lk);
+  let li = null;
+  if (it && it.cancelAt) {
+    const v = await choose(`${lk.list === 'media' ? '🎬 같이 보자' : '✨ 같이 하자'}의 '${it.title}'도 되돌릴까요?`, [
+      { label: '리스트도 되돌리기', value: 'yes' }, { label: '일정만 되돌리기', value: 'no' }]);
+    if (!v) return;
+    if (v === 'yes') li = lk;
+  }
+  optimistic({
+    apply: d => { cxApplyEv(d, ev.id, cx.key, '', true); if (li) cxApplyItem(d, li, '', true); },
+    call: () => run('api_cancelEvent', S.auth, { id: ev.id, key: cx.key, undo: true }).then(r => li ? run('api_cancelItem', S.auth, { list: li.list, id: li.id, undo: true }) : r),
+    ok: '되돌렸어요',
+  });
+}
+async function itemCancel(list, id, undo) {
+  const lk = { list, id }, it = listItemOf(lk); if (!it) return;
+  if (isTmp(id)) return toast('저장하는 중이에요. 잠깐만요');
+  let note = '';
+  if (!undo) { note = await askCxNote(`'${it.title}'을(를) 취소됨으로 표시할까요?`); if (note == null) return; }
+  optimistic({
+    apply: d => cxApplyItem(d, lk, note, undo),
+    call: () => run('api_cancelItem', S.auth, { list, id, note, undo: !!undo }),
+    ok: undo ? '되돌렸어요' : '취소됨으로 표시했어요',
   });
 }
 
@@ -4441,7 +4595,9 @@ async function saveEvent() {
     else {
       const delta = diffDays(f.occ, ev.start), ns = addDays(orig.start, delta);
       const exdates = (orig.exdates || '').split(',').filter(Boolean).map(x => addDays(x, delta)).join(',');
-      payload = Object.assign({}, ev, { start: ns, end: addDays(ns, diffDays(ev.start, ev.end)), exdates });
+      const cxo = cxParse(orig.cancel), cxs = {};
+      Object.keys(cxo).forEach(k => { cxs[k === '*' ? k : addDays(k, delta)] = cxo[k]; });
+      payload = Object.assign({}, ev, { start: ns, end: addDays(ns, diffDays(ev.start, ev.end)), exdates, cancel: Object.keys(cxs).length ? JSON.stringify(cxs) : '' });
     }
   }
   if (payload.scope !== 'one') return saveEventFast(payload, orig, f, listCh);
@@ -4466,7 +4622,7 @@ function evLocal(ev, base, id) {
     id, title: ev.title, start: ev.start, end: ev.end || ev.start, allDay: ev.allDay ? '1' : '0',
     startTime: ev.allDay ? '' : (ev.startTime || ''), endTime: ev.allDay ? '' : (ev.endTime || ''),
     repeat: rep, until: rep !== 'none' ? (ev.until || '') : '', memo: ev.memo || '', owner: ev.owner, place: ev.place || '',
-    label: ev.label || '', dday: ev.dday ? '1' : '0', remind: ev.remind || '', nomap: ev.nomap ? '1' : '', exdates: ev.exdates != null ? ev.exdates : (base ? base.exdates || '' : ''),
+    label: ev.label || '', dday: ev.dday ? '1' : '0', remind: ev.remind || '', nomap: ev.nomap ? '1' : '', exdates: ev.exdates != null ? ev.exdates : (base ? base.exdates || '' : ''), cancel: ev.cancel != null ? ev.cancel : (base ? base.cancel || '' : ''),
     createdBy: base ? base.createdBy : S.auth.user, createdAt: base ? base.createdAt : now, updatedAt: now, deletedAt: '', _pend: true,
   });
 }
@@ -4846,12 +5002,13 @@ async function saveAnniv() {
   });
 }
 
-function nextOcc(ev, from) {
-  if (ev.repeat === 'none') return ev.start >= from ? ev.start : null;
+function nextOcc(ev, from, live) {
+  if (ev.repeat === 'none') return ev.start >= from && !(live && evCx(ev, ev.start)) ? ev.start : null;
+  if (live && evCxAll(ev)) return null;
   let d = ev.start > from ? ev.start : from;
   for (let i = 0; i < 800; i++, d = addDays(d, 1)) {
     if (ev.until && d > ev.until) return null;
-    if (occStart(ev, d) === d) return d;
+    if (occStart(ev, d) === d && !(live && evCx(ev, d))) return d;
   }
   return null;
 }
@@ -4893,7 +5050,7 @@ function renderSearch(raw) {
     return `<div class="row" data-act="searchHit" data-id="${h.ev.id}" data-date="${h.date}">
       <i class="bar" style="background:${evColor(h.ev)}"></i>
       <div><div class="t">${esc(evEmoji(h.ev))}${hi(h.ev.title, q)}</div>
-      <div class="m">${koFull(h.date)}${h.ev.repeat !== 'none' ? ' · 🔁 ' + REPEAT[h.ev.repeat] : ''} · ${esc(o.name)}</div>${memo}</div></div>`;
+      <div class="m">${evCx(h.ev, h.date) ? '🚫 취소됨 · ' : ''}${koFull(h.date)}${h.ev.repeat !== 'none' ? ' · 🔁 ' + REPEAT[h.ev.repeat] : ''} · ${esc(o.name)}</div>${memo}</div></div>`;
   };
   box.innerHTML = (fut.length ? `<div class="sec" style="margin:8px 4px">다가오는 일정</div><div class="res">${fut.map(row).join('')}</div>` : '')
     + (past.length ? `<div class="sec" style="margin:8px 4px">지난 일정</div><div class="res">${past.map(row).join('')}</div>` : '')
@@ -5110,7 +5267,7 @@ function recapData(y) {
   const r = { occ: 0, both: 0, labels: {}, places: {}, photos: [], hearts: 0, cms: 0, milestones: [], visited: 0, topDay: null };
   for (let d = d0; d <= d1; d = addDays(d, 1)) {
     S.data.events.forEach(ev => {
-      if (occStart(ev, d) !== d) return;
+      if (occStart(ev, d) !== d || evCx(ev, d)) return;
       r.occ++; if (ev.owner === 'both') r.both++;
       const l = labelOf(ev.label); if (l) r.labels[l.id] = (r.labels[l.id] || 0) + 1;
       if (ev.place) r.places[ev.place] = (r.places[ev.place] || 0) + 1;
@@ -5129,7 +5286,7 @@ function recapData(y) {
     r.months.push({ m, k, best, n: ps.length });
   }
 
-  const ms = S.data.media.filter(m => m.status === 'done' && m.date >= d0 && m.date <= d1);
+  const ms = S.data.media.filter(m => m.status === 'done' && !m.cancelAt && m.date >= d0 && m.date <= d1);
   const kc = {}; ms.forEach(m => { kc[m.kind] = (kc[m.kind] || 0) + 1; });
   const avg = {}; S.users.forEach(u => { const rs = ms.map(m => (mNotes(m)[u.id] || {}).r).filter(Boolean); avg[u.id] = rs.length ? (rs.reduce((a, b) => a + b, 0) / rs.length).toFixed(1) : ''; });
   const both = ms.map(m => ({ m, n: mNotes(m) })).filter(x => S.users.every(u => x.n[u.id] && x.n[u.id].r));
@@ -5151,7 +5308,7 @@ function openRecap(y) {
   const tile = (n, label) => `<div class="tile"><b>${n}</b><span>${label}</span></div>`;
   const msgN = CHAT() ? CHAT().yearCount(y) : 0;
   const mon = Array(12).fill(0);
-  for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) S.data.events.forEach(ev => { if (occStart(ev, d) === d) mon[+d.slice(5, 7) - 1]++; });
+  for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) S.data.events.forEach(ev => { if (occStart(ev, d) === d && !evCx(ev, d)) mon[+d.slice(5, 7) - 1]++; });
   const mx = Math.max(1, ...mon), best = mon.indexOf(Math.max(...mon));
   const mapPs = S.data.kakaoKey ? Object.keys(mapPlaces(y)).filter(p => !isHiddenPlace(p)) : [];
   const ph0 = r.photos[0], ph1 = r.photos.length > 1 ? r.photos[r.photos.length - 1] : null;
@@ -5314,7 +5471,8 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
-  { id: '2026-12-23b', date: '2026-12-23', title: '날씨 · 통합 검색 · 사진', secs: [
+  { id: '2026-12-23c', date: '2026-12-23', title: '날씨 · 통합 검색 · 사진 · 취소됨', secs: [
+    ['🚫 취소됨', ['일정·같이 하자·같이 보자를 지우지 않고 "취소됨"으로 남길 수 있어요 (상세 아래 🚫 버튼)', '이유를 한 줄 남길 수 있고, 되돌리기도 돼요', '취소된 일정은 달력 칸엔 안 보이고, 날짜를 누르면 회색으로 보여요', '반복 일정은 그날만 또는 전체를 골라서 취소해요', '리스트에선 맨 아래 "취소된 것"에 모여요', '리스트와 연결된 일정을 취소하거나 지우면 리스트도 취소할지 물어봐요', '취소된 일정은 알림·아침 요약·D-day·지도·올해의 우리에서 빠져요']],
     ['🌤️ 날씨', ['캘린더 날짜 칸에 16일 뒤까지 날씨 아이콘이 보여요', '일정 상세에는 그 장소·시간 기준 날씨와 비 올 확률이 나와요', '설정 → 화면에서 날씨 기본 지역을 바꾸거나 숨길 수 있어요 (이 폰에서만)']],
     ['🔎 통합 검색', ['🔍 검색에서 일정뿐 아니라 같이 하자·감상·댓글·장소·쪽지까지 한 번에 찾아요', '쪽지 결과를 누르면 대화 속 그 위치로 가요 (처음 한 번은 쪽지를 불러오느라 조금 걸려요)']],
     ['📷 사진', ['사진 탭 월별 보기에서 날짜별로 나눠서 보여요', '일정 상세에 같은 날 사진 탭에서 올린 사진이 "그날 사진"으로 보여요', '"이 일정에 붙이기"를 누르면 일정 사진으로 옮겨져요']],
@@ -5707,10 +5865,10 @@ function mapPlaces(year) {
     (out[k] = out[k] || { place: k, items: [] }).items.push(Object.assign({ kind }, item));
   };
   const inY = d => !year || (d && d.slice(0, 4) === String(year));
-  S.data.events.filter(e => !e.deletedAt && e.place && e.nomap !== '1' && inY(e.start)).forEach(e => add(e.place, 'ev', { id: e.id, title: e.title, date: e.start }));
+  S.data.events.filter(e => !e.deletedAt && e.place && e.nomap !== '1' && !evCxAll(e) && inY(e.start)).forEach(e => add(e.place, 'ev', { id: e.id, title: e.title, date: e.start }));
   if (!year) {
-    S.data.wishes.filter(w => w.place).forEach(w => add(w.place, 'wish', { id: w.id, title: w.title, date: '' }));
-    S.data.media.filter(m => m.place).forEach(m => add(m.place, 'media', { id: m.id, title: m.title, date: m.date || '' }));
+    S.data.wishes.filter(w => w.place && !w.cancelAt).forEach(w => add(w.place, 'wish', { id: w.id, title: w.title, date: '' }));
+    S.data.media.filter(m => m.place && !m.cancelAt).forEach(m => add(m.place, 'media', { id: m.id, title: m.title, date: m.date || '' }));
   }
   return out;
 }
@@ -6065,8 +6223,8 @@ async function wxLocPick() {
 function srchSec(title, rows) { return rows.length ? `<div class="sec" style="margin:8px 4px">${title} ${rows.length}</div><div class="res">${rows.join('')}</div>` : ''; }
 function renderSearchMore(q) {
   const lq = q.toLowerCase(), has = s => String(s || '').toLowerCase().indexOf(lq) >= 0;
-  const w = S.data.wishes.filter(x => has(x.title) || has(x.memo) || has(x.place)).slice(0, 30).map(x => `<div class="row" data-act="srWish" data-id="${x.id}"><div><div class="t">${esc(wcatOf(x.cat).emoji)} ${hi(x.title, q)}</div><div class="m">${wishDone(x) ? '했어요' : '하고 싶어요'}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
-  const md = S.data.media.filter(x => has(x.title) || has(x.memo) || has(x.place) || has(x.director) || has(x.cast) || has(JSON.stringify(x.notes || ''))).slice(0, 30).map(x => `<div class="row" data-act="srMedia" data-id="${x.id}"><div><div class="t">${esc(kindOf(x.kind)[1])} ${hi(x.title, q)}</div><div class="m">${esc(ST_NAME[x.status] || '')}${x.date ? ' · ' + esc(ko(x.date)) : ''}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
+  const w = S.data.wishes.filter(x => has(x.title) || has(x.memo) || has(x.place)).slice(0, 30).map(x => `<div class="row" data-act="srWish" data-id="${x.id}"><div><div class="t">${esc(wcatOf(x.cat).emoji)} ${hi(x.title, q)}</div><div class="m">${x.cancelAt ? '🚫 취소됨' : wishDone(x) ? '했어요' : '하고 싶어요'}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
+  const md = S.data.media.filter(x => has(x.title) || has(x.memo) || has(x.place) || has(x.director) || has(x.cast) || has(JSON.stringify(x.notes || ''))).slice(0, 30).map(x => `<div class="row" data-act="srMedia" data-id="${x.id}"><div><div class="t">${esc(kindOf(x.kind)[1])} ${hi(x.title, q)}</div><div class="m">${x.cancelAt ? '🚫 취소됨' : esc(ST_NAME[x.status] || '')}${x.date ? ' · ' + esc(ko(x.date)) : ''}${x.place ? ' · ' + hi(x.place, q) : ''}</div></div></div>`);
   const cm = S.data.comments.filter(c => !c.deletedAt && has(c.text) && cmWhere(c)).sort((a, b) => a.createdAt > b.createdAt ? -1 : 1).slice(0, 30).map(c => `<div class="row" data-act="cmGo" data-id="${c.id}"><div><div class="t">${hi(c.text.replace(/\s+/g, ' ').slice(0, 80), q)}</div><div class="m">${esc(user(c.user).name)} · ${esc(cmWhere(c))} · ${esc(ago(c.createdAt))}</div></div></div>`);
   const pl = {};
   [].concat(S.data.events.filter(e => !e.deletedAt).map(e => e.place), S.data.wishes.map(x => x.place), S.data.media.map(x => x.place)).forEach(p => { p = String(p || '').trim(); if (p && has(p) && !isHiddenPlace(p)) pl[p] = (pl[p] || 0) + 1; });
@@ -6319,7 +6477,7 @@ async function saveLabel() {
 const WC_HINT = { place: '예: 강릉 바다 보러 가기', food: '예: 성수 소금빵', do: '예: 같이 도자기 만들기', buy: '예: 커플 잠옷', memo: '예: 여행 준비물' };
 const wcatOf = id => S.data.wcats.find(c => c.id === (id || 'place')) || S.data.wcats[0] || { id: '', name: '기타', emoji: '📌' };
 const wishEv = w => w.eventId ? S.data.events.find(e => e.id === w.eventId) : null;
-const wishDone = w => { const ev = wishEv(w); return !!w.doneAt || !!(ev && w.noauto !== '1' && ev.start < todayStr()); };
+const wishDone = w => { const ev = wishEv(w); return !w.cancelAt && (!!w.doneAt || !!(ev && w.noauto !== '1' && ev.start < todayStr())); };
 const wishDoneDate = w => w.doneAt ? fmt(new Date(w.doneAt)) : (wishEv(w) && w.noauto !== '1' ? wishEv(w).start : '');
 function wishView() {
   const seg = `<div class="ltab"><div class="seg" style="display:inline-flex">
@@ -6329,11 +6487,17 @@ function wishView() {
   return seg + (S.listTab === 'media' ? mediaView() : S.listTab === 'wish' ? wishListView() : listAllView());
 }
 const LIST_N = 5;
+const cxItems = (ws, ms) => ws.map(w => ({ at: w.cancelAt, h: wishCard(w) })).concat(ms.map(m => ({ at: m.cancelAt, h: mediaCard(m) })))
+  .sort((a, b) => a.at > b.at ? -1 : 1).map(x => x.h);
+function cxSection(hs) {
+  if (!hs.length) return '';
+  return `<button class="cxsec" data-act="cxOpen">🚫 취소된 것 ${hs.length} ${S.cxOpen ? '▾' : '›'}</button>` + (S.cxOpen ? hs.join('') : '');
+}
 function listAllView() {
-  const ws = S.data.wishes.filter(w => !wishDone(w)).sort((a, b) => a.createdAt > b.createdAt ? -1 : 1);
+  const ws = S.data.wishes.filter(w => !w.cancelAt && !wishDone(w)).sort((a, b) => a.createdAt > b.createdAt ? -1 : 1);
   const ord = m => (m.status === 'doing' ? '0' + (m.updatedAt || '') : '1' + (m.date || '9999') + (m.time || '') + m.createdAt);
-  const ms = S.data.media.filter(m => m.status !== 'done').sort((a, b) => ord(a) < ord(b) ? -1 : 1);
-  const done = S.data.media.filter(m => m.status === 'done').sort((a, b) => (a.date + a.createdAt > b.date + b.createdAt ? -1 : 1));
+  const ms = S.data.media.filter(m => m.status !== 'done' && !m.cancelAt).sort((a, b) => ord(a) < ord(b) ? -1 : 1);
+  const done = S.data.media.filter(m => m.status === 'done' && !m.cancelAt).sort((a, b) => (a.date + a.createdAt > b.date + b.createdAt ? -1 : 1));
   const head = (t, n, v) => `<div class="sec" style="display:flex;justify-content:space-between;align-items:center">
     <span>${t}${n ? ' ' + n : ''}</span><button data-act="listTab" data-v="${v}" style="color:var(--sub);font-size:13px;font-weight:500">전체 보기 ›</button></div>`;
   const more = (n, v) => n > LIST_N ? `<button class="morebtn" data-act="listTab" data-v="${v}">${n - LIST_N}개 더 보기 ›</button>` : '';
@@ -6345,13 +6509,14 @@ function listAllView() {
       : `<div class="card empty" style="padding:18px">보고 싶은 걸 모아두세요 🎬<br><br><button class="btn" data-act="newMedia">추가하기</button></div>`)
     + (done.length ? `<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>✅ 최근 본 것</span>
         <button data-act="mDoneAll" style="color:var(--sub);font-size:13px;font-weight:500">본 것 전체 ${done.length} ›</button></div>`
-      + done.slice(0, 3).map(mediaCard).join('') : '');
+      + done.slice(0, 3).map(mediaCard).join('') : '')
+    + cxSection(cxItems(S.data.wishes.filter(w => w.cancelAt), S.data.media.filter(m => m.cancelAt)));
 }
 function wishListView() {
   const t = todayStr();
   if (!S.data.wishes.length) return `<div class="card empty">같이 하고 싶은 걸 하나씩 모아봐요 ✨<br><br><button class="btn" data-act="newWish">추가하기</button></div>`;
-  const inCat = S.data.wishes.filter(w => !S.wCat || wcatOf(w.cat).id === S.wCat);
-  const cnt = id => S.data.wishes.filter(w => wcatOf(w.cat).id === id && !wishDone(w)).length;
+  const inCat0 = S.data.wishes.filter(w => !S.wCat || wcatOf(w.cat).id === S.wCat), inCat = inCat0.filter(w => !w.cancelAt);
+  const cnt = id => S.data.wishes.filter(w => wcatOf(w.cat).id === id && !w.cancelAt && !wishDone(w)).length;
   const chips = `<div class="fchips" style="margin-bottom:8px">
     <button class="${S.wCat ? '' : 'on'}" data-act="wCatF" data-v="">전체</button>
     ${S.data.wcats.map(c => `<button class="${S.wCat === c.id ? 'on' : ''}" data-act="wCatF" data-v="${esc(c.id)}">${esc(c.emoji + ' ' + c.name)}${cnt(c.id) ? ' ' + cnt(c.id) : ''}</button>`).join('')}</div>`;
@@ -6362,19 +6527,21 @@ function wishListView() {
   return chips + (todo.length ? todo.map(card).join('')
       : `<div class="card empty">${inCat.length ? '다 했어요 🎉' : `${S.wCat ? esc(wcatOf(S.wCat).emoji + ' ' + wcatOf(S.wCat).name) + '에 ' : ''}아직 아무것도 없어요`}<br><br><button class="btn" data-act="newWish">추가하기</button></div>`)
     + (planned.length ? `<div class="sec">일정 잡음 ${planned.length}</div>` + planned.map(card).join('') : '')
-    + (done.length ? `<div class="sec">완료 ${done.length}</div>` + done.map(card).join('') : '');
+    + (done.length ? `<div class="sec">완료 ${done.length}</div>` + done.map(card).join('') : '')
+    + cxSection(cxItems(inCat0.filter(w => w.cancelAt), []));
 }
 function wishCard(w) {
   {
     const ev = wishEv(w), dn = wishDone(w), c = wcatOf(w.cat), lb = labelOf(w.label), nc = (S.idx.cmtByEv['w:' + w.id] || []).length;
-    const st = dn ? ` · ${koFull(wishDoneDate(w))} 완료${w.doneBy ? '(' + esc(user(w.doneBy).name) + ')' : ''}` : ev ? ` · ${koFull(ev.start)} 예정` : '';
-    return `<div class="wish ${dn ? 'done' : ''}" data-act="openWish" data-id="${w.id}">
+    const cx = !!w.cancelAt;
+    const st = cx ? ` · 🚫 ${koFull(fmt(new Date(w.cancelAt)))} 취소${cxNote(w.cancelNote)}` : dn ? ` · ${koFull(wishDoneDate(w))} 완료${w.doneBy ? '(' + esc(user(w.doneBy).name) + ')' : ''}` : ev ? ` · ${koFull(ev.start)} 예정` : '';
+    return `<div class="wish ${dn ? 'done' : ''}${cx ? ' cx' : ''}" data-act="openWish" data-id="${w.id}">
       <div class="wt">${esc(c.emoji)} ${esc(w.title)}</div>
       ${w.place ? `<div class="wm">📍 ${esc(w.place)}</div>` : ''}
       ${w.memo ? `<div class="wm">${esc(w.memo)}</div>` : ''}
       <div class="wm" style="color:var(--sub);font-size:12px">${lb ? `<b style="color:${lb.color};font-weight:600">${esc((lb.emoji ? lb.emoji + ' ' : '') + lb.name)}</b> · ` : ''}${esc(user(w.createdBy).name)} 추가${st}${nc ? ' · 💬 ' + nc : ''}</div>
       <div class="wa">
-        ${dn ? (w.doneAt ? `<button data-act="wishDone" data-id="${w.id}" data-v="0">되돌리기</button>` : '')
+        ${cx ? `<button data-act="itemUncx" data-l="wish" data-id="${w.id}">취소 되돌리기</button>` : dn ? (w.doneAt ? `<button data-act="wishDone" data-id="${w.id}" data-v="0">되돌리기</button>` : '')
           : `${ev ? `<button data-act="wishEvent" data-id="${w.id}">일정 보기</button>` : `<button data-act="wishToEvent" data-id="${w.id}">일정 만들기</button>`}
         <button class="pri" data-act="wishDone" data-id="${w.id}" data-v="1">✓ 완료</button>`}
         ${w.place ? `<a href="${esc(mapUrl(w.place))}" target="_blank" rel="noopener" data-act="noop">지도</a>` : ''}
@@ -6383,7 +6550,7 @@ function wishCard(w) {
 }
 function mediaView() {
   const all = S.data.media;
-  const inKind = all.filter(m => !S.mKind || m.kind === S.mKind);
+  const inKind0 = all.filter(m => !S.mKind || m.kind === S.mKind), inKind = inKind0.filter(m => !m.cancelAt);
   const cnt = st => inKind.filter(m => m.status === st).length;
   const list = inKind.filter(m => m.status === S.mStatus)
     .sort((a, b) => S.mStatus === 'done' ? (a.date + a.createdAt > b.date + b.createdAt ? -1 : 1)
@@ -6397,17 +6564,18 @@ function mediaView() {
   if (!all.length) return `<div class="card empty">같이 보거나 혼자 본 영화·드라마·책·공연을 기록해 보세요.<br><br><button class="btn" data-act="newMedia">기록하기</button></div>`;
   const card = mediaCard;
   return chips + st + (list.length ? list.map(card).join('')
-    : `<div class="card empty">${{ done: '아직 본 게 없어요', doing: '지금 보고 있는 게 없어요', want: '보고 싶은 걸 모아두세요' }[S.mStatus]}</div>`);
+    : `<div class="card empty">${{ done: '아직 본 게 없어요', doing: '지금 보고 있는 게 없어요', want: '보고 싶은 걸 모아두세요' }[S.mStatus]}</div>`)
+    + cxSection(cxItems([], inKind0.filter(m => m.cancelAt)));
 }
 function mediaCard(m) {
   {
     const k = kindOf(m.kind), n = mNotes(m), nc = (S.idx.cmtByEv['m:' + m.id] || []).length;
     const rts = S.users.filter(u => n[u.id] && n[u.id].r).map(u => `<span><b style="color:${u.color};font-weight:600">${esc(u.name)}</b> ${starsHtml(n[u.id].r)}</span>`).join('');
     const rv = S.users.filter(u => n[u.id] && n[u.id].t).slice(0, 2).map(u => `<div class="rv"><b style="color:${u.color}">${esc(u.name)}</b> ${esc(n[u.id].t)}</div>`).join('');
-    return `<div class="mcard" data-act="openMedia" data-id="${m.id}">
+    return `<div class="mcard${m.cancelAt ? ' cx' : ''}" data-act="openMedia" data-id="${m.id}">
       <div class="mp">${k[1]}${mediaImg(m, 300) ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(mediaImg(m, 300))}" onerror="this.remove()">` : ''}</div>
       <div class="mi"><b>${esc(m.title)}</b>
-        <small>${k[1]} ${esc(k[2])} · ${m.status === 'want' ? planText(m) : m.status === 'doing' ? progText(m) : koFull(m.date)} · ${esc(user(m.who).name)}${m.place ? ' · ' + esc(m.place) : ''}${nc ? ' · 💬 ' + nc : ''}</small>
+        <small>${k[1]} ${esc(k[2])} · ${m.cancelAt ? '🚫 취소됨' + cxNote(m.cancelNote) : m.status === 'want' ? planText(m) : m.status === 'doing' ? progText(m) : koFull(m.date)} · ${esc(user(m.who).name)}${m.place ? ' · ' + esc(m.place) : ''}${nc ? ' · 💬 ' + nc : ''}</small>
         ${m.status === 'doing' ? progBar(m) : ''}
         ${rts ? `<div class="rt">${rts}</div>` : ''}${rv}</div></div>`;
   }
@@ -6428,6 +6596,7 @@ function renderMediaSheet(keep) {
       ${mediaImg(m, 1200) ? `<img class="mbig" referrerpolicy="no-referrer" src="${esc(mediaImg(m, 1200))}" onerror="this.remove()">` : ''}
       <div class="ev-title">${esc(k[1] + ' ' + m.title)}</div>
       <div class="meta"><span>종류</span><span>${esc(k[2])}</span></div>
+      ${m.cancelAt ? `<div class="cxb">🚫 <span>취소됨 · ${koFull(fmt(new Date(m.cancelAt)))}${m.cancelBy ? ' · ' + esc(user(m.cancelBy).name) : ''}${cxNote(m.cancelNote)}</span><button data-act="itemUncx" data-l="media" data-id="${m.id}">되돌리기</button></div>` : ''}
       <div class="meta"><span>상태</span><span>${ST_NAME[m.status]}</span></div>
       ${m.status === 'done' ? `<div class="meta"><span>본 날</span><span>${koFull(m.date)}</span></div>` : ''}
       ${m.status === 'want' ? `<div class="meta"><span>볼 날</span><span>${planText(m)}</span></div>` : ''}
@@ -6444,8 +6613,8 @@ function renderMediaSheet(keep) {
       <div class="mphs">${mPhotos(m).map(f => `<div class="it"><img loading="lazy" src="${imgUrl(f, 400)}" onerror="this.onerror=null;this.src='${imgFallback(f, 400)}'" data-act="cmImg" data-f="${esc(f)}"><button class="rm" data-act="mPhRm" data-f="${esc(f)}" aria-label="빼기">✕</button></div>`).join('')}
         <button class="add" data-act="mMorePh" aria-label="사진 더 올리기">+</button></div>
       ${m.memo ? `<div class="mmemo"><b>메모</b>${esc(m.memo)}</div>` : ''}
-      ${m.status === 'want' ? `<div class="pctl">${oneShot(m.kind) ? '' : '<button class="big" data-act="mStart">보기 시작</button>'}<button class="big" style="background:var(--ink);color:var(--bg);border-color:var(--ink)" data-act="mWatched">봤어요 ✓</button></div>` : ''}
-      ${m.status === 'doing' ? `<div class="pctl">${oneShot(m.kind) ? '' : `<button data-act="mProg" data-d="-1">−${stepOf(m.kind)}${unitOf(m.kind)}</button>
+      ${m.status === 'want' && !m.cancelAt ? `<div class="pctl">${oneShot(m.kind) ? '' : '<button class="big" data-act="mStart">보기 시작</button>'}<button class="big" style="background:var(--ink);color:var(--bg);border-color:var(--ink)" data-act="mWatched">봤어요 ✓</button></div>` : ''}
+      ${m.status === 'doing' && !m.cancelAt ? `<div class="pctl">${oneShot(m.kind) ? '' : `<button data-act="mProg" data-d="-1">−${stepOf(m.kind)}${unitOf(m.kind)}</button>
         <button class="big" data-act="mProg" data-d="1">+${stepOf(m.kind)}${unitOf(m.kind)}</button>`}
         <button class="big" style="background:var(--ink);color:var(--bg);border-color:var(--ink)" data-act="mWatched">다 봤어요 ✓</button></div>` : ''}
       <div class="h4">별점 · 한줄평</div>
@@ -6457,6 +6626,7 @@ function renderMediaSheet(keep) {
       ${other.map(u => { const x = n[u.id]; return `<div class="nrow"><div class="nh"><b style="color:${u.color}">${esc(u.name)}</b></div>
         ${x && (x.r || x.t) ? `${x.r ? starsHtml(x.r) : ''}${x.t ? `<div style="margin-top:6px;font-size:14px;white-space:pre-wrap">${esc(x.t)}</div>` : ''}` : '<div class="an-sub">아직 안 남겼어요</div>'}</div>`; }).join('')}
       ${cmList('m:' + m.id)}
+      ${m.status !== 'done' && !m.cancelAt ? `<button class="cxbtn" data-act="itemCx" data-l="media" data-id="${m.id}">🚫 취소됨으로 표시</button>` : ''}
       <button class="mcopy" data-act="mCopy">📋 복사해서 새로 만들기</button>
       <button class="danger" data-act="delMedia">기록 삭제</button>
     </div>
@@ -6486,10 +6656,12 @@ function renderWishSheet(keep) {
       ${w.place ? `<div class="meta"><span>장소</span><a class="place" href="${esc(mapUrl(w.place))}" target="_blank" rel="noopener" data-act="noop">📍 ${esc(w.place)} ›</a></div>` : ''}
       <div class="meta"><span>추가</span><span>${esc(user(w.createdBy).name)} · ${koFull(fmt(new Date(w.createdAt)))}</span></div>
       ${ev ? `<div class="meta"><span>일정</span><span>${koFull(ev.start)}${ev.start >= todayStr() ? ' 예정' : ''}</span></div>` : ''}
+      ${w.cancelAt ? `<div class="cxb">🚫 <span>취소됨 · ${koFull(fmt(new Date(w.cancelAt)))}${w.cancelBy ? ' · ' + esc(user(w.cancelBy).name) : ''}${cxNote(w.cancelNote)}</span><button data-act="itemUncx" data-l="wish" data-id="${w.id}">되돌리기</button></div>` : ''}
       ${dn ? `<div class="meta"><span>완료</span><span>${koFull(wishDoneDate(w))}${w.doneBy ? ' · ' + esc(user(w.doneBy).name) : ''}</span></div>` : ''}
       ${w.memo ? `<div class="memo">${esc(w.memo)}</div>` : ''}
-      <div class="wact">${ev ? `<button data-act="wishEvent" data-id="${w.id}">일정 보기</button>` : dn ? '' : `<button data-act="wishToEvent" data-id="${w.id}">일정 만들기</button>`}
-        ${w.doneAt ? `<button data-act="wishDone" data-id="${w.id}" data-v="0">완료 취소</button>` : dn ? '' : `<button class="pri" data-act="wishDone" data-id="${w.id}" data-v="1">✓ 완료</button>`}</div>
+      <div class="wact">${ev ? `<button data-act="wishEvent" data-id="${w.id}">일정 보기</button>` : dn || w.cancelAt ? '' : `<button data-act="wishToEvent" data-id="${w.id}">일정 만들기</button>`}
+        ${w.cancelAt ? '' : w.doneAt ? `<button data-act="wishDone" data-id="${w.id}" data-v="0">완료 취소</button>` : dn ? '' : `<button class="pri" data-act="wishDone" data-id="${w.id}" data-v="1">✓ 완료</button>`}</div>
+      ${dn || w.cancelAt ? '' : `<button class="cxbtn" data-act="itemCx" data-l="wish" data-id="${w.id}">🚫 취소됨으로 표시</button>`}
       ${cmList('w:' + w.id)}
     </div>
     ${cmBar()}`);
@@ -7020,6 +7192,11 @@ const ACT = {
     S.sheet.form.cat = d.id; el.closest('.wcats').innerHTML = wcatChips(d.id);
     const t = $('#w-title'); if (t) t.placeholder = WC_HINT[d.id] || '무엇을 같이 할까요?';
   },
+  evCx: () => evCancel(),
+  evUncx: () => evUncancel(),
+  itemCx: d => itemCancel(d.l, d.id, false),
+  itemUncx: d => itemCancel(d.l, d.id, true),
+  cxOpen: () => { S.cxOpen = !S.cxOpen; render(); },
   wishDone: async d => {
     const w = S.data.wishes.find(x => x.id === d.id); if (!w) return;
     if (isTmp(w.id)) return toast('저장하는 중이에요. 잠깐만요');
