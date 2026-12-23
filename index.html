@@ -101,6 +101,9 @@ input,textarea,select{font:inherit;color:inherit}
 
 /* 사진 */
 .ph-month{font-weight:700;margin:18px 16px 8px;font-size:15px}
+.ph-day{font-size:13px;font-weight:600;margin:12px 16px 6px}
+.ph-day span{color:var(--sub);font-weight:400}
+.ph-day + .ph-grid{margin-top:0}
 .ph-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 3px}
 .ph-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--ph);border-radius:4px}
 
@@ -3996,8 +3999,14 @@ function photoView() {
   const asList = S.phView === 'list' && !S.selecting, sm = S.phView === 'small' ? ' sm' : '';
   return head + groups.map(g => `<div class="ph-month">${+g.k.slice(0, 4)}년 ${+g.k.slice(5)}월 <span style="color:var(--sub);font-weight:400;font-size:13px">${g.items.length}장</span></div>
     ${asList ? `<div class="ph-list">${g.items.map(phRow).join('')}</div>`
-      : `<div class="ph-grid${sm}">${g.items.map(p => S.selecting ? selThumb(p) : thumb(p, 'all')).join('')}</div>`}`).join('')
+      : phDays(g.items).map(d => `<div class="ph-day">${ko(d.k)} <span>${d.items.length}장</span></div><div class="ph-grid${sm}">${d.items.map(p => S.selecting ? selThumb(p) : thumb(p, 'all')).join('')}</div>`).join('')}`).join('')
     + (S.selecting ? '<div style="height:60px"></div>' : '');
+}
+
+function phDays(items) {
+  const out = [];
+  items.forEach(p => { const k = p.date.slice(0, 10); if (!out.length || out[out.length - 1].k !== k) out.push({ k, items: [] }); out[out.length - 1].items.push(p); });
+  return out;
 }
 
 function annivView() {
@@ -5305,10 +5314,10 @@ async function saveFaceCrop() {
   } catch (e) { fail(e); }
 }
 const NOTES = [
-  { id: '2026-12-23', date: '2026-12-23', title: '날씨 · 통합 검색 · 그날 사진', secs: [
+  { id: '2026-12-23b', date: '2026-12-23', title: '날씨 · 통합 검색 · 사진', secs: [
     ['🌤️ 날씨', ['캘린더 날짜 칸에 16일 뒤까지 날씨 아이콘이 보여요', '일정 상세에는 그 장소·시간 기준 날씨와 비 올 확률이 나와요', '설정 → 화면에서 날씨 기본 지역을 바꾸거나 숨길 수 있어요 (이 폰에서만)']],
     ['🔎 통합 검색', ['🔍 검색에서 일정뿐 아니라 같이 하자·감상·댓글·장소·쪽지까지 한 번에 찾아요', '쪽지 결과를 누르면 대화 속 그 위치로 가요 (처음 한 번은 쪽지를 불러오느라 조금 걸려요)']],
-    ['📷 그날 사진', ['일정 상세에 같은 날 사진 탭에서 올린 사진이 "그날 사진"으로 보여요', '"이 일정에 붙이기"를 누르면 일정 사진으로 옮겨져요']],
+    ['📷 사진', ['사진 탭 월별 보기에서 날짜별로 나눠서 보여요', '일정 상세에 같은 날 사진 탭에서 올린 사진이 "그날 사진"으로 보여요', '"이 일정에 붙이기"를 누르면 일정 사진으로 옮겨져요']],
     ['✨ 같이 하자', ['일정을 같이 하자에 넣을 때 "하고 싶어요 (했어요는 직접 표시)"도 고를 수 있어요']],
   ] },
   { id: '2026-12-21', date: '2026-12-21', title: '일정을 리스트에도 넣기', secs: [
